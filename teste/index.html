@@ -652,7 +652,16 @@ function extrasParaObs(e) {
 const juntarObs = (...xs) => [...new Set(xs.flatMap((x) => String(x || "").split(" · ")).map((x) => x.trim()).filter(Boolean))].join(" · ");
 // Mantém as escolhas do usuário; refaz o resto (inclusive partes ligadas a outro catálogo).
 function padronizarExercicio(e, forcar) {
-  if (forcar && e.partes) e.partes = e.partes.map((p) => p.escolhido && (p.st === "manual" || (p.fonte === "fdb" && CAT_BY[p.id])) ? p : parteDe(p.orig));
+  if (forcar && e.partes) e.partes = e.partes.map((p) => {
+    if (p.escolhido && (p.st === "manual" || (p.fonte === "fdb" && CAT_BY[p.id]))) return p;
+    // Escolha feita em outro catálogo: tenta achar o mesmo exercício pelo nome escolhido antes de voltar ao vermelho.
+    if (p.escolhido && p.n) {
+      // Só aceita quando todas as palavras do exercício do catálogo estão no nome escolhido antes (sem acrescentar nada).
+      const q = tokens(p.n), m = buscar(p.n, 10).find((r) => r.c.tk.every((t) => q.includes(t)) && r.s >= 0.6);
+      if (m) return { ...parteDe(p.orig), id: m.c.id, n: m.c.n, st: "ok", cands: [], escolhido: true, ...gruposDoCatalogo(m.c) };
+    }
+    return parteDe(p.orig);
+  });
   else e.partes = partes(e.nome).map(parteDe);
   if (!e.nomeOrig) e.nomeOrig = e.nome;
   extrasParaObs(e);
@@ -889,7 +898,7 @@ const LS = {
   set(k, v) { try { localStorage.setItem(PFX + k, JSON.stringify(v)); } catch {} },
 };
 // Uma única vez, a versão principal traz o que foi feito na versão de teste: ficha, fichas anteriores,
-// check-ins (somados aos da principal), ajustes e a chave do ExerciseDB. Nada é apagado da versão de teste.
+// check-ins (somados aos da principal) e ajustes. Nada é apagado da versão de teste.
 function migrarDoTeste() {
   const ler = (k) => { try { const v = localStorage.getItem("teste:" + k); return v ? JSON.parse(v) : null; } catch { return null; } };
   const tf = ler("ficha"), tChave = ler("edbChave");
