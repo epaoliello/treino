@@ -136,17 +136,8 @@ ol.exs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction:
 .part.duvida { color: var(--alarm); }
 .escolha { display: block; margin-top: 6px; font-family: var(--body); font-size: 15px; font-weight: 600; border-color: var(--alarm); }
 .ex-acts { display: flex; flex-direction: column; gap: 6px; align-items: flex-end; flex: none; }
-.exec { display: flex; flex-direction: column; gap: 10px; }
-.exec figure { margin: 0; }
-.exec figcaption { font-size: 13px; color: var(--muted); margin-bottom: 4px; }
-.frames { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.exec img.gif { display: block; width: 100%; max-width: 280px; aspect-ratio: 1; object-fit: contain; border-radius: 10px; background: #fff; }
-.exec figure.carregando img.gif { background: var(--bg); }
-.exec figure.carregando .gif-erro::before { content: "Carregando a animação…"; }
-.gif-erro { display: block; font-size: 13px; color: var(--muted); }
 .sugs small.en { font-style: italic; }
 .sugs .dica { padding: 8px; font-size: 14px; color: var(--muted); }
-.frames img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; border-radius: 8px; background: var(--bg); }
 .sugs { list-style: none; margin: 0; padding: 4px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); display: flex; flex-direction: column; gap: 2px; max-height: 340px; overflow-y: auto; }
 .sugs button { width: 100%; display: flex; gap: 10px; align-items: center; text-align: left; border: 0; background: transparent; padding: 6px; border-radius: 8px; }
 .sugs button:hover, .sugs button:focus-visible { background: var(--accent-soft); }
@@ -155,6 +146,26 @@ ol.exs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction:
 .sugs b { display: block; font-weight: 600; font-size: 15px; }
 .sugs small { display: block; color: var(--muted); font-size: 12px; }
 .add-ex { width: 100%; margin-top: 8px; }
+/* Séries: uma linha por série, carga editável */
+.linhas, .ed-linhas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.linhas li { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; background: var(--chip); border-radius: 8px; padding: 3px 4px 3px 8px; }
+.ex.done .linhas li { background: transparent; }
+.ln { font-family: var(--display); font-weight: 700; font-size: 14px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.rp { font-weight: 600; font-size: 15px; font-variant-numeric: tabular-nums; min-width: 0; overflow-wrap: anywhere; }
+.cg, .cgs { display: inline-flex; align-items: center; gap: 4px; flex-wrap: wrap; justify-content: flex-end; }
+.kgin { width: 58px; font: inherit; font-size: 16px; font-weight: 700; text-align: right; color: var(--accent); background: transparent; border: 1px solid transparent; border-radius: 6px; padding: 4px 6px; font-variant-numeric: tabular-nums; }
+.kgin:focus { outline: none; border-color: var(--accent); background: var(--bg); }
+.kgin::placeholder, .kged::placeholder { color: var(--muted); }
+.un { font-size: 13px; color: var(--muted); font-weight: 600; }
+.mais { color: var(--muted); font-weight: 700; }
+.ed-linhas li { display: grid; grid-template-columns: 16px 58px 1fr 36px; align-items: center; gap: 6px; }
+.ed-linhas .rpin { width: 100%; padding: 8px 6px; text-align: center; }
+.ed-linhas .cgs { justify-content: flex-start; gap: 3px; }
+.ed-linhas .kged { width: 54px; text-align: right; padding: 8px 6px; flex: none; }
+.ed-linhas .mini { padding: 6px 7px; font-size: 13px; }
+.ed-linhas .rm { width: 36px; height: 36px; border: 1px solid var(--line); background: transparent; border-radius: 8px; font-size: 20px; color: var(--muted); }
+.obs { margin: 0; font-size: 14px; color: var(--muted); font-style: italic; }
+.obs-in { font-weight: 500; resize: vertical; min-height: 44px; }
 .btn.danger { border-color: var(--alarm); color: var(--alarm); }
 .novo { margin-top: 8px; border-color: var(--accent); }
 .duvida-txt { color: var(--alarm); font-weight: 600; }
@@ -339,8 +350,6 @@ nav.menu a[aria-current="page"] { background: var(--accent); color: var(--accent
 .selo { background: var(--accent); color: var(--accent-ink); }
 .vbars .col i { background: color-mix(in srgb, var(--accent) 35%, var(--surface)); }
 .track .bar, .track .tick { background: var(--ink); }
-/* GIFs do ExerciseDB têm fundo branco; no fundo preto eles são invertidos (cores voltam ao tom original pelo giro de matiz) */
-.gif-escuro .exec img.gif { filter: invert(1) hue-rotate(180deg); }
 </style>
 
 <div class="wrap">
@@ -529,156 +538,27 @@ function gruposExercicio(e) {
 }
 const fracao = (w) => w === 0.5 ? "½" : num(w, 2);
 
-/* ---------- Catálogo de exercícios: ExerciseDB (RapidAPI, plano do usuário) ---------- */
-// Os termos da API proíbem guardar os dados: o catálogo é lido a cada abertura do app e fica só na memória.
-// A chave fica só neste aparelho (nunca no código publicado).
+/* ---------- Catálogo de exercícios: free-exercise-db (domínio público), nomes traduzidos ---------- */
+// O catálogo (exercicios.json) acompanha o app: não precisa de chave nem conta requisições.
 
-const EDB = "https://exercisedb.p.rapidapi.com";
-const chaveEdb = () => window.claude ? "" : LS.get("edbChave", "");
 let CAT = null, CAT_BY = {}, IDF = {};
-const catInfo = { erro: null, carregadoEm: null };
-const mesAtual = () => hojeISO().slice(0, 7);
-function contarRequisicao(res) {
-  const uso = LS.get("edbUso", {});
-  if (uso.mes !== mesAtual()) { uso.mes = mesAtual(); uso.n = 0; }
-  uso.n++;
-  const resta = res && res.headers && res.headers.get("x-ratelimit-requests-remaining");
-  if (resta != null) uso.resta = +resta;
-  LS.set("edbUso", uso);
-}
-function edb(caminho) {
-  return fetch(EDB + caminho, { cache: "no-store", headers: { "X-RapidAPI-Key": chaveEdb(), "X-RapidAPI-Host": "exercisedb.p.rapidapi.com" } })
-    .then((r) => { contarRequisicao(r); if (!r.ok) throw Object.assign(new Error("http " + r.status), { status: r.status }); return r; });
-}
-const msgErroEdb = (e) => e && (e.status === 401 || e.status === 403) ? "A chave não foi aceita. Confira se copiou a chave inteira e se a assinatura do ExerciseDB está ativa."
-  : e && e.status === 429 ? "O limite de requisições do plano foi atingido. Tente mais tarde ou confira o plano no RapidAPI."
-  : e && e.status ? "O ExerciseDB respondeu com erro " + e.status + ". Tente de novo mais tarde."
-  : "Não consegui falar com o ExerciseDB. Verifique a internet.";
-
-/* Tradução dos nomes (inglês → português de academia). Regras próprias, aplicadas na hora. */
-const NUCLEOS = [
-  ["romanian deadlift", "Levantamento terra romeno"], ["stiff leg deadlift", "Stiff"], ["straight leg deadlift", "Stiff"], ["sumo deadlift", "Levantamento terra sumô"], ["deadlift", "Levantamento terra"],
-  ["good morning", "Bom dia"], ["bulgarian split squat", "Agachamento búlgaro"], ["split squat", "Agachamento afundo"], ["front squat", "Agachamento frontal"],
-  ["hack squat", "Agachamento hack"], ["sissy squat", "Agachamento sissy"], ["goblet squat", "Agachamento goblet"], ["pistol squat", "Agachamento pistola"], ["squat", "Agachamento"],
-  ["walking lunge", "Afundo andando"], ["lunge", "Afundo"], ["step-up", "Subida no banco"], ["step up", "Subida no banco"], ["leg press", "Leg press"],
-  ["leg extension", "Cadeira extensora"], ["lying leg curl", "Mesa flexora"], ["seated leg curl", "Cadeira flexora"], ["standing leg curl", "Flexora em pé"], ["leg curl", "Flexora"],
-  ["nordic", "Flexão nórdica"], ["glute ham raise", "Flexão nórdica"], ["hip thrust", "Elevação pélvica"], ["glute bridge", "Ponte de glúteo"], ["hip abduction", "Abdução de quadril"], ["hip adduction", "Adução de quadril"],
-  ["glute kickback", "Coice de glúteo"], ["donkey kick", "Coice de glúteo"], ["seated calf raise", "Panturrilha sentado"], ["standing calf raise", "Panturrilha em pé"], ["calf raise", "Panturrilha"], ["calf press", "Panturrilha no leg press"],
-  ["incline bench press", "Supino inclinado"], ["decline bench press", "Supino declinado"], ["close-grip bench press", "Supino fechado"], ["bench press", "Supino"], ["chest press", "Supino"], ["floor press", "Supino no chão"],
-  ["reverse fly", "Crucifixo inverso"], ["rear delt fly", "Crucifixo inverso"], ["rear fly", "Crucifixo inverso"], ["pec deck", "Voador"], ["cross-over", "Crossover"], ["crossover", "Crossover"], ["fly", "Crucifixo"], ["flye", "Crucifixo"],
-  ["push-up", "Flexão de braço"], ["push up", "Flexão de braço"], ["pushup", "Flexão de braço"], ["chest dip", "Mergulho (peito)"], ["triceps dip", "Mergulho (tríceps)"], ["bench dip", "Mergulho no banco"], ["dip", "Mergulho"],
-  ["lat pulldown", "Puxada"], ["pulldown", "Puxada"], ["pull-up", "Barra fixa"], ["pull up", "Barra fixa"], ["pullup", "Barra fixa"], ["chin-up", "Barra fixa supinada"], ["chin up", "Barra fixa supinada"],
-  ["upright row", "Remada alta"], ["high row", "Remada alta"], ["t-bar row", "Remada cavalinho"], ["bent over row", "Remada curvada"], ["seated row", "Remada baixa"], ["inverted row", "Remada invertida"], ["rear delt row", "Remada para deltoide posterior"], ["row", "Remada"],
-  ["face pull", "Face pull"], ["pullover", "Pullover"], ["straight arm pulldown", "Pulldown braços estendidos"], ["shrug", "Encolhimento"],
-  ["arnold press", "Desenvolvimento Arnold"], ["military press", "Desenvolvimento militar"], ["shoulder press", "Desenvolvimento"], ["overhead press", "Desenvolvimento"], ["push press", "Push press"],
-  ["lateral raise", "Elevação lateral"], ["side raise", "Elevação lateral"], ["front raise", "Elevação frontal"], ["rear delt raise", "Elevação posterior"], ["rear lateral raise", "Elevação posterior"],
-  ["hammer curl", "Rosca martelo"], ["preacher curl", "Rosca Scott"], ["concentration curl", "Rosca concentrada"], ["spider curl", "Rosca aranha"], ["drag curl", "Rosca arrastada"], ["zottman curl", "Rosca Zottman"],
-  ["reverse curl", "Rosca inversa"], ["wrist curl", "Rosca punho"], ["biceps curl", "Rosca bíceps"], ["bicep curl", "Rosca bíceps"], ["curl", "Rosca"],
-  ["skull crusher", "Tríceps testa"], ["lying triceps extension", "Tríceps testa"], ["overhead triceps extension", "Tríceps francês"], ["triceps extension", "Tríceps francês"], ["kickback", "Tríceps coice"], ["pushdown", "Tríceps na polia"], ["push down", "Tríceps na polia"], ["jm press", "JM press"],
-  ["sit-up", "Abdominal completo"], ["sit up", "Abdominal completo"], ["reverse crunch", "Abdominal infra"], ["oblique crunch", "Abdominal oblíquo"], ["crunch", "Abdominal"],
-  ["hip extension", "Extensão de quadril"], ["rollerout", "Abdominal com roda"], ["seated fly", "Crucifixo"], ["leg raise", "Elevação de pernas"], ["knee raise", "Elevação de joelhos"],
-  ["russian twist", "Rotação russa"], ["side plank", "Prancha lateral"], ["plank", "Prancha"], ["wood chop", "Lenhador"], ["woodchop", "Lenhador"], ["ab rollout", "Abdominal com roda"], ["rollout", "Abdominal com roda"], ["side bend", "Flexão lateral de tronco"],
-  ["hyperextension", "Extensão lombar"], ["back extension", "Extensão lombar"], ["farmers walk", "Caminhada do fazendeiro"], ["farmer walk", "Caminhada do fazendeiro"], ["swing", "Swing"], ["clean", "Clean"], ["snatch", "Snatch"], ["jerk", "Jerk"], ["thruster", "Thruster"],
-];
-const EQUIP = [
-  ["ez barbell", "com barra W"], ["ez bar", "com barra W"], ["trap bar", "com barra hexagonal"], ["barbell", "com barra"], ["dumbbell", "com halteres"], ["kettlebell", "com kettlebell"],
-  ["smith", "no Smith"], ["cable", "no cabo"], ["lever", "na máquina"], ["machine", "na máquina"], ["sled", "na máquina"], ["resistance band", "com elástico"], ["band", "com elástico"],
-  ["stability ball", "na bola"], ["exercise ball", "na bola"], ["bosu ball", "no bosu"], ["medicine ball", "com medicine ball"], ["weighted", "com peso"], ["assisted", "assistido"], ["rope", "com corda"], ["v-bar", "com triângulo"],
-];
-const MODS = [
-  ["incline", "inclinado"], ["decline", "declinado"], ["seated", "sentado"], ["standing", "em pé"], ["lying", "deitado"], ["kneeling", "ajoelhado"], ["bent over", "curvado"],
-  ["close-grip", "pegada fechada"], ["close grip", "pegada fechada"], ["narrow grip", "pegada fechada"], ["wide-grip", "pegada aberta"], ["wide grip", "pegada aberta"], ["neutral grip", "pegada neutra"], ["reverse grip", "pegada invertida"], ["underhand", "pegada supinada"], ["overhand", "pegada pronada"],
-  ["one arm", "unilateral"], ["one-arm", "unilateral"], ["single arm", "unilateral"], ["single-arm", "unilateral"], ["one leg", "unilateral"], ["single leg", "unilateral"], ["alternate", "alternado"], ["alternating", "alternado"],
-  ["45°", "45°"], ["45 degree", "45°"], ["high", "alto"], ["low", "baixo"],
-];
-// Núcleos que já indicam o aparelho: não repetem "na máquina"/"no cabo".
-const SEM_APARELHO = /^(Cadeira|Mesa flexora|Leg press|Voador|Tríceps na polia|Crossover|Panturrilha no leg press)/;
-const ANGULO = new Set(["inclinado", "declinado", "45°"]);
-const NUC = NUCLEOS.map(([k, v]) => [k.replace(/-/g, " "), v]).sort((a, b) => b[0].length - a[0].length);
-const PARENS = [["with rope attachment", "com corda"], ["rope attachment", "com corda"], ["with rope", "com corda"], ["kneeling", "ajoelhado"], ["male", "masculino"], ["female", "feminino"], ["version 2", "versão 2"], ["v. 2", "versão 2"]];
-function traduzir(en, alvo) {
-  let s = " " + String(en).toLowerCase().replace(/-/g, " ").replace(/\s+/g, " ") + " ";
-  let resto = "", nucleo = null;
-  const par = s.match(/\(([^)]*)\)/);
-  if (par) { resto = par[1].trim(); s = s.replace(par[0], " "); for (const [k, v] of PARENS) resto = resto.replace(k, v); }
-  for (const [k, v] of NUC) {
-    const re = new RegExp(" " + k + "(e?s)? ");
-    if (re.test(s)) { nucleo = v; s = s.replace(re, " "); break; }
-  }
-  if (!nucleo) return en.charAt(0).toUpperCase() + en.slice(1);
-  const equip = [], angulo = [], outros = [];
-  for (const [k, v] of EQUIP) if (s.includes(" " + k + " ")) { if (!equip.includes(v)) equip.push(v); s = s.replace(" " + k + " ", " "); }
-  for (const [k, v] of MODS.map(([a, b]) => [a.replace(/-/g, " "), b])) if (s.includes(" " + k + " ")) {
-    s = s.replace(" " + k + " ", " ");
-    if (nucleo.toLowerCase().includes(v)) continue;
-    (ANGULO.has(v) ? angulo : outros).includes(v) || (ANGULO.has(v) ? angulo : outros).push(v);
-  }
-  if (nucleo === "Crucifixo" && equip.includes("na máquina")) nucleo = "Voador";
-  if (nucleo === "Tríceps coice" && /glute/.test(alvo || "")) nucleo = "Coice de glúteo";
-  const eq = SEM_APARELHO.test(nucleo) || nucleo === "Voador" ? equip.filter((v) => v !== "na máquina" && v !== "no cabo") : equip;
-  // Concordância: "Rosca inclinada", "Remada alternada".
-  if (/^(Rosca|Remada|Puxada|Elevação|Flexão|Prancha|Extensão|Abdução|Adução|Ponte|Barra fixa)/.test(nucleo)) {
-    for (const lista of [angulo, outros]) lista.forEach((v, i) => { lista[i] = v.replace(/^(inclinad|declinad|alternad)o$/, "$1a"); });
-  }
-  let out = [nucleo, ...angulo, ...eq, ...outros].join(" ");
-  if (resto) out += " (" + resto + ")";
-  return out;
-}
-
-/* Grupos musculares do ExerciseDB → grupos do app */
-const ALVO = { abs: "Abdômen", abductors: "Glúteos", biceps: "Bíceps", calves: "Panturrilha", forearms: "Antebraço", glutes: "Glúteos", hamstrings: "Posteriores",
-  lats: "Costas", "upper back": "Costas", "levator scapulae": "Trapézio", traps: "Trapézio", pectorals: "Peito", quads: "Quadríceps", spine: "Lombar", triceps: "Tríceps" };
-function ombroEdb(nome) {
-  const n = nome.toLowerCase();
-  if (/rear|reverse fl|face pull|bent over.*(raise|lateral)/.test(n)) return "Ombro post.";
-  if (/lateral|side raise|upright|high row/.test(n)) return "Ombro lat.";
-  if (/row|pull/.test(n)) return "Ombro post.";
-  return "Ombro ant.";
-}
-function grupoSecundario(m, nome) {
-  m = m.toLowerCase();
-  if (/rear delt|posterior delt/.test(m)) return "Ombro post.";
-  if (/front delt|anterior delt/.test(m)) return "Ombro ant.";
-  if (/lateral delt|side delt/.test(m)) return "Ombro lat.";
-  if (/delt|shoulder/.test(m)) return ombroEdb(nome);
-  if (/trice/.test(m)) return "Tríceps";
-  if (/bicep|brachialis/.test(m)) return "Bíceps";
-  if (/forearm|wrist|grip/.test(m)) return "Antebraço";
-  if (/core|abs|abdominal|oblique/.test(m)) return "Abdômen";
-  if (/lower back|erector|spine/.test(m)) return "Lombar";
-  if (/glute/.test(m)) return "Glúteos";
-  if (/hamstring/.test(m)) return "Posteriores";
-  if (/quad/.test(m)) return "Quadríceps";
-  if (/calves|calf|soleus/.test(m)) return "Panturrilha";
-  if (/trap/.test(m)) return "Trapézio";
-  if (/lat|rhomboid|upper back|teres/.test(m)) return "Costas";
-  if (/chest|pector/.test(m)) return "Peito";
-  return null;
-}
-const EQUIP_PT = { barbell: "barra", dumbbell: "halteres", cable: "cabo", "leverage machine": "máquina", "smith machine": "Smith", "body weight": "peso corporal", kettlebell: "kettlebell", band: "elástico", "resistance band": "elástico", "ez barbell": "barra W", "sled machine": "máquina", "stability ball": "bola", "medicine ball": "medicine ball", weighted: "com peso", assisted: "assistido", rope: "corda", "trap bar": "barra hexagonal" };
-
-function converter(x) {
-  const p = x.target === "delts" ? [ombroEdb(x.name)] : ALVO[x.target] ? [ALVO[x.target]] : [];
-  const s = [];
-  for (const m of x.secondaryMuscles || []) { const g = grupoSecundario(m, x.name); if (g && !p.includes(g) && !s.includes(g)) s.push(g); }
-  return { id: String(x.id), n: traduzir(x.name, x.target), e: x.name, p, s, q: EQUIP_PT[x.equipment] || x.equipment || "" };
-}
-
-/* Busca por semelhança (igual à versão anterior, agora também com as palavras do nome em inglês) */
+const catInfo = { erro: null };
 const PARADAS = new Set("com de do da dos das no na nos nas em o a os as e ao aos para pegada livre supra completo usando".split(" "));
+// Termos de academia → termos do catálogo.
 const TROCAS = [
-  [/\bpanturrilha livre\b/g, "panturrilha em pe"], [/\bpuxada neutra livre\b/g, "barra fixa triangulo"], [/\bpuxada livre\b/g, "barra fixa"], [/\bbiceps scott\b/g, "rosca scott"],
-  [/\bpolia alta\b/g, "cabo"], [/\bpolia baixa\b/g, "cabo baixo"], [/\bhorizontal\b/g, "reto"],
+  [/\bpanturrilha livre\b/g, "panturrilha em pe"], [/\bpuxada neutra livre\b/g, "barra fixa triangulo"], [/\bpuxada livre\b/g, "barra fixa"],
+  [/\bpanturrilha maquina\b/g, "panturrilha maquina calf"], [/\bbiceps scott\b/g, "rosca scott"],
+  [/\bpolia alta\b/g, "cabo"], [/\bpolia baixa\b/g, "cabo baixa"], [/\bhorizontal\b/g, "reto"],
   [/\ba fundo\b/g, "afundo"], [/\bpassada\b/g, "afundo andando"], [/\bsoleo\b/g, "sentado"],
-  [/\btriceps arremesso\b/g, "triceps frances"], [/\btriceps mergulho\b/g, "mergulho triceps"],
+  [/\btriceps arremesso\b/g, "triceps frances"], [/\btriceps mergulho\b/g, "mergulho"],
   [/\bextensao de ombro\b/g, "pulldown bracos estendidos"], [/\bextensao de tronco\b/g, "extensao lombar"],
-  [/\babdominal prancha\b/g, "prancha"], [/\ba[b]?dominal supra\b/g, "abdominal"],
+  [/\babdominal prancha\b/g, "prancha"], [/\ba[b]?dominal supra\b/g, "abdominal crunch"],
   [/\bcrucifixo (maquina|articulado|aparelho)\b/g, "voador"],
   [/\bbanco extensor\b/g, "cadeira extensora"], [/\bextensor\b/g, "extensora"], [/\bflexor\b/g, "flexora"],
   [/\bkine[sz]is\b|\bkineses\b|\bcross ?over\b/g, "cabo"], [/\bpolia\b|\bpulley\b/g, "cabo"],
-  [/\bhalteres\b/g, "halter"], [/\barticulad[oa]\b|\baparelho\b|\balavanca\b/g, "maquina"], [/\b45\b/g, "inclinado 45"],
+  [/\bhalteres\b/g, "halter"], [/\barticulad[oa]\b|\baparelho\b/g, "maquina"], [/\b45\b/g, "inclinado"],
   [/\babominal\b/g, "abdominal"], [/\bpuxada anterior\b/g, "puxada frontal"], [/\bbarra w\b/g, "barraw"],
-  [/\bbarra t\b|\bcavalinho\b/g, "barrat"], [/\bpeck ?deck\b|\bvoador\b/g, "voador"], [/\bpuxada frontal\b/g, "puxada"],
+  [/\bbarra t\b|\bcavalinho\b/g, "barrat"], [/\bpeck ?deck\b|\bvoador\b/g, "voador"],
 ];
 function norm(s) {
   let t = " " + String(s).toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/[^a-z0-9]+/g, " ") + " ";
@@ -701,7 +581,7 @@ function prepararCatalogo(lista) {
   for (const c of lista) {
     CAT_BY[c.id] = c;
     c.tk = tokens(c.n.replace(/\([^)]*\)/g, " "));
-    c.tx = tokens(c.e + " " + ((c.n.match(/\(([^)]*)\)/) || ["", ""])[1])).filter((t) => !c.tk.includes(t));
+    c.tx = tokens(((c.n.match(/\(([^)]*)\)/) || ["", ""])[1])).filter((t) => !c.tk.includes(t));
     [...c.tk, ...c.tx].forEach((t) => (df[t] = (df[t] || 0) + 1));
   }
   IDF = {};
@@ -709,20 +589,15 @@ function prepararCatalogo(lista) {
 }
 let catPromise = null;
 function catalogo() {
-  if (!chaveEdb()) { catInfo.erro = null; return Promise.resolve(null); }
-  if (!catPromise) catPromise = edb("/exercises?limit=0").then((r) => r.json())
-    .then((lista) => {
-      if (!Array.isArray(lista)) throw new Error("resposta inesperada");
-      prepararCatalogo(lista.filter((x) => !/^(cardio|stretching|mobility)$/i.test(x.category || "")).map(converter));
-      catInfo.erro = null; catInfo.carregadoEm = new Date();
-      return CAT;
-    })
-    .catch((e) => { catInfo.erro = msgErroEdb(e); catPromise = null; CAT = null; return null; });
+  if (!catPromise) catPromise = fetch("exercicios.json").then((r) => r.ok ? r.json() : Promise.reject(r.status))
+    .then((lista) => { prepararCatalogo(lista); catInfo.erro = null; return CAT; })
+    .catch(() => { catPromise = null; catInfo.erro = "O catálogo de exercícios não carregou. Verifique a internet e abra o app de novo."; return null; });
   return catPromise;
 }
-const LEVES = new Set(["pronada", "supinada", "neutra", "aberta", "fechada", "media", "reto", "baixo", "alto", "barraw", "maquina"]);
-const idf = (t) => (IDF[t] ?? Math.log(1 + (CAT ? CAT.length : 1300))) * (LEVES.has(t) ? 0.35 : 1);
+const LEVES = new Set(["pronada", "supinada", "neutra", "aberta", "fechada", "media", "reto", "baixa", "barraw"]);
+const idf = (t) => (IDF[t] ?? Math.log(1 + (CAT ? CAT.length : 700))) * (LEVES.has(t) ? 0.35 : 1);
 
+// Semelhança entre o texto digitado e um exercício do catálogo (palavras em comum, pesadas pela raridade).
 function pontuar(q, c, prefixo) {
   let comum = 0, soQ = 0, soC = 0;
   const usados = new Set();
@@ -737,6 +612,7 @@ function pontuar(q, c, prefixo) {
     if (m && !usados.has(m)) { usados.add(m); comum += idf(m) * peso; } else soQ += idf(t);
   });
   for (const u of c.tk) if (!usados.has(u)) soC += idf(u);
+  for (const u of c.tx) if (!usados.has(u)) soC += 0.5 * idf(u);
   const tot = comum + soQ + 0.4 * soC;
   return tot ? comum / tot : 0;
 }
@@ -755,22 +631,31 @@ function classificar(base) {
   const top = r.slice(0, 5).map((x) => x.c);
   return { id: null, n: null, st: "duvida", cands: top.map((c) => c.id), candNomes: top.map((c) => c.n), candGp: top.map((c) => c.p), candGs: top.map((c) => c.s) };
 }
+// Uma parte do nome ("Tríceps Corda polia alta"), separando complementos como "+ Drop" e "(na barra W)", que viram observação.
 function parteDe(texto) {
   let base = String(texto).trim(), extra = "";
   const drop = base.match(/\s+(\+|com)\s+drop\b.*$/i);
   if (drop) { extra = drop[0]; base = base.slice(0, drop.index); }
   const par = base.match(/\s*\([^()]*\)\s*$/);
   if (par) { extra = " " + par[0].trim() + extra; base = base.slice(0, par.index); }
-  return { orig: String(texto).trim(), base: base.trim(), extra, fonte: "edb", ...classificar(base) };
+  return { orig: String(texto).trim(), base: base.trim(), extra, fonte: "fdb", ...classificar(base) };
 }
-const parteEscolhida = (txt, id) => ({ orig: txt, base: txt, extra: "", id, n: CAT_BY[id].n, st: "ok", cands: [], escolhido: true, fonte: "edb", ...gruposDoCatalogo(CAT_BY[id]) });
-const nomeParte = (p) => (p.id && p.n ? p.n : p.base) + (p.extra || "");
+const parteEscolhida = (txt, id) => ({ orig: txt, base: txt, extra: "", id, n: CAT_BY[id].n, st: "ok", cands: [], escolhido: true, fonte: "fdb", ...gruposDoCatalogo(CAT_BY[id]) });
+const nomeParte = (p) => (p.id && p.n ? p.n : p.base);
 const nomeDasPartes = (ps) => ps.map(nomeParte).join(" + ");
+// Complementos do nome ("+ Drop", "(na barra W)") passam para as observações do exercício.
+function extrasParaObs(e) {
+  const extras = (e.partes || []).map((p) => (p.extra || "").replace(/^\s*\+\s*/, "").replace(/^\s*com\s+/i, "").replace(/^\s*\(\s*|\s*\)\s*$/g, "").trim()).filter(Boolean);
+  (e.partes || []).forEach((p) => (p.extra = ""));
+  if (extras.length) e.obs = juntarObs(e.obs, extras.join(" · "));
+}
+const juntarObs = (...xs) => [...new Set(xs.flatMap((x) => String(x || "").split(" · ")).map((x) => x.trim()).filter(Boolean))].join(" · ");
 // Mantém as escolhas do usuário; refaz o resto (inclusive partes ligadas a outro catálogo).
 function padronizarExercicio(e, forcar) {
-  if (forcar && e.partes) e.partes = e.partes.map((p) => p.escolhido && (p.st === "manual" || (p.fonte === "edb" && CAT_BY[p.id])) ? p : parteDe(p.orig));
+  if (forcar && e.partes) e.partes = e.partes.map((p) => p.escolhido && (p.st === "manual" || (p.fonte === "fdb" && CAT_BY[p.id])) ? p : parteDe(p.orig));
   else e.partes = partes(e.nome).map(parteDe);
   if (!e.nomeOrig) e.nomeOrig = e.nome;
+  extrasParaObs(e);
   e.nome = nomeDasPartes(e.partes);
 }
 function padronizarFicha(f, forcar) {
@@ -779,10 +664,10 @@ function padronizarFicha(f, forcar) {
     if (forcar || !e.partes) padronizarExercicio(e, forcar);
     duv += duvidas(e);
   }
-  f.fonteCat = "edb";
+  f.fonteCat = "fdb";
   return duv;
 }
-const precisaPadronizar = (f) => f && (f.fonteCat !== "edb" || f.treinos.some((t) => t.exercicios.some((e) => !e.partes)));
+const precisaPadronizar = (f) => f && (f.fonteCat !== "fdb" || f.treinos.some((t) => t.exercicios.some((e) => !e.partes)));
 const duvidas = (e) => (e.partes || []).filter((p) => p.st === "duvida").length;
 function pesosGrupos(gp, gs) {
   const out = {};
@@ -797,36 +682,14 @@ function partesDigitadas(nome, escolhas) {
 function sugestoesHtml(texto, alvo) {
   const ultimo = texto.split(/\s+\+\s+/).pop();
   const r = ultimo.trim().length >= 2 ? buscar(ultimo, 8, true) : [];
-  return r.map(({ c }) => `<li><button type="button" data-sug="${alvo}" data-id="${esc(c.id)}"><span><b>${esc(c.n)}</b><small>${esc([...c.p, ...c.s.map((g) => g + " ½")].join(" · ") || "—")}${c.q ? " · " + esc(c.q) : ""}</small><small class="en">${esc(c.e)}</small></span></button></li>`).join("");
+  return r.map(({ c }) => `<li><button type="button" data-sug="${alvo}" data-id="${esc(c.id)}"><span><b>${esc(c.n)}</b><small>${esc([...c.p, ...c.s.map((g) => g + " ½")].join(" · ") || "—")}${c.q ? " · " + esc(c.q) : ""}</small></span></button></li>`).join("");
 }
 function mostrarSugestoes(ulId, texto, alvo) {
   const ul = $(ulId);
   if (!ul) return;
-  if (!CAT) {
-    if (chaveEdb()) catalogo().then(() => CAT && mostrarSugestoes(ulId, texto, alvo));
-    else { ul.innerHTML = `<li class="dica">Para ver sugestões, coloque sua chave do ExerciseDB em Ajustes.</li>`; ul.hidden = false; }
-    return;
-  }
+  if (!CAT) { catalogo().then(() => CAT && mostrarSugestoes(ulId, texto, alvo)); return; }
   const h = sugestoesHtml(texto, alvo);
   ul.innerHTML = h; ul.hidden = !h;
-}
-
-/* GIFs de execução: buscados só quando o usuário abre, e mantidos apenas enquanto o app está aberto */
-const gifs = new Map();
-function carregarGif(id) {
-  if (!gifs.has(id)) {
-    const p = edb("/image?exerciseId=" + encodeURIComponent(id) + "&resolution=360").then((r) => r.blob()).then((b) => URL.createObjectURL(b));
-    gifs.set(id, p);
-    p.catch(() => gifs.delete(id));
-  }
-  return gifs.get(id);
-}
-function preencherGifs() {
-  document.querySelectorAll("img[data-gif]:not([data-pedido])").forEach((img) => {
-    img.dataset.pedido = "1";
-    carregarGif(img.dataset.gif).then((u) => { img.src = u; img.closest("figure")?.classList.remove("carregando"); })
-      .catch((e) => { const f = img.closest("figure"); if (f) { f.classList.remove("carregando"); f.querySelector(".gif-erro").textContent = msgErroEdb(e); } });
-  });
 }
 
 /* ---------- Séries, repetições e cargas ---------- */
@@ -850,25 +713,60 @@ function parseSerie(s) {
   return { sets, reps, loads };
 }
 
+// Cada série é uma linha: { reps: "10" (ou "10 + 10", "15 + 60”"…), cargas: [20] (kg; mais de uma em drop ou combinado) }.
+const numCarga = (x) => { const v = parseFloat(String(x ?? "").replace(",", ".").replace(/[^\d.]/g, "")); return isNaN(v) ? null : v; };
+const fmtKg = (v) => String(v).replace(".", ",");
+function repsNums(r) {
+  return String(r || "").replace(/[()]/g, " ").split("+").map((t) => t.trim()).filter((t) => t && !/[”"'′]/.test(t))
+    .map((t) => { const n = t.match(/\d+/); return n ? +n[0] : null; }).filter((n) => n != null);
+}
+const repsTexto = (r) => /^\d+$/.test(String(r).trim()) ? String(r).trim() + " reps" : String(r || "—");
+// Converte o formato antigo ("3 x 10 (20kg)") em 3 linhas de 10 reps com 20 kg. O que não é número vai para as observações.
+function linhasDeTexto(series) {
+  const linhas = [], notas = [], prev = [];
+  for (const s of series) {
+    const m = String(s).match(/^\s*(\d+)\s*[xX×]\s*(.*)$/);
+    if (!m) { if (String(s).trim()) notas.push(String(s).trim()); continue; }
+    let cargas = [];
+    const reps = m[2].replace(/\(([^()]*)\)/g, (g, inner) => {
+      if (/kg/i.test(inner)) { cargas = inner.split("+").map(numCarga).filter((n) => n != null); return " "; }
+      if (/^[\d\s+x×,.]+$/i.test(inner)) return " (" + inner.trim() + ") ";
+      notas.push(/placa/i.test(inner) ? "Carga: " + inner.trim() : inner.trim());
+      return " ";
+    }).replace(/\s+/g, " ").trim();
+    if (!cargas.length) {
+      // Série sem carga escrita repete a carga da série anterior com as mesmas repetições (ou a última carga).
+      const igual = [...prev].reverse().find((q) => q.cargas.length && q.reps === reps);
+      const ultima = [...prev].reverse().find((q) => q.cargas.length);
+      cargas = (igual || ultima || { cargas: [] }).cargas.slice();
+    }
+    prev.push({ reps, cargas });
+    for (let i = 0; i < Math.min(+m[1], 20); i++) linhas.push({ reps, cargas: cargas.slice() });
+  }
+  return { linhas, obs: juntarObs(...notas) };
+}
+// Garante o formato novo numa ficha (fichas antigas, PDFs e backups). Retorna true se mudou algo.
+function normalizarFicha(f) {
+  let mudou = false;
+  for (const t of (f && f.treinos) || []) for (const e of t.exercicios) {
+    if (Array.isArray(e.series) && e.series.some((x) => typeof x === "string")) {
+      const { linhas, obs } = linhasDeTexto(e.series);
+      e.series = linhas; if (obs) e.obs = juntarObs(e.obs, obs);
+      mudou = true;
+    }
+    if ((e.partes || []).some((p) => p.extra)) { extrasParaObs(e); e.nome = nomeDasPartes(e.partes); mudou = true; }
+  }
+  return mudou;
+}
+
 // Séries e tonelagem (séries × repetições × carga) de um exercício, e como se dividem entre os grupos.
 function statsExercicio(e) {
   let sets = 0, ton = 0;
-  const prev = [];
-  for (const s of e.series) {
-    const p = parseSerie(s);
-    if (!p) continue;
-    let loads = p.loads;
-    if (!loads.length) {
-      // Série sem carga escrita repete a carga da série anterior com as mesmas repetições (ou a última carga).
-      const igual = [...prev].reverse().find((q) => q.loads.length && q.reps[0] === p.reps[0]);
-      const ultima = [...prev].reverse().find((q) => q.loads.length);
-      loads = (igual || ultima || { loads: [] }).loads;
-    }
-    let porRodada = 0;
-    p.reps.forEach((r, i) => { if (loads.length) porRodada += r * loads[Math.min(i, loads.length - 1)]; });
-    sets += p.sets;
-    ton += p.sets * porRodada;
-    prev.push(p);
+  for (const l of e.series || []) {
+    if (typeof l !== "object") continue;
+    const c = l.cargas || [];
+    sets += 1;
+    repsNums(l.reps).forEach((r, i) => { if (c.length) ton += r * c[Math.min(i, c.length - 1)]; });
   }
   const grupos = {};
   for (const [g, w] of Object.entries(pesosExercicio(e))) grupos[g] = sets * w;
@@ -976,6 +874,7 @@ async function importPdfBuffer(buf, origem) {
   const f = parseFicha(lines);
   if (!f.treinos.length) throw new Error("Não encontrei nenhum “TREINO 1:”, “TREINO 2:”… no PDF. Exporte a nota da ficha como PDF e tente de novo.");
   f.origem = origem || "ficha.pdf";
+  normalizarFicha(f);
   return f;
 }
 window.importPdfBuffer = importPdfBuffer; // usado em testes
@@ -1042,6 +941,8 @@ async function carregar() {
     state.log = LS.get("log", []);
     config = { ...config, ...LS.get("config", {}) };
   }
+  state.normalizou = normalizarFicha(state.ficha);
+  state.arquivo.forEach(normalizarFicha);
   state.arquivo.sort((a, b) => String(b.arquivadaEm).localeCompare(String(a.arquivadaEm)));
   ordenarLog();
   state.loading = false;
@@ -1094,6 +995,20 @@ async function apagarLog(id) {
 
 /* ---------- PDF das fichas ---------- */
 
+// Linhas iguais seguidas viram "3 x 10 reps — 20 kg"; a observação vem por último.
+function linhasPdf(e) {
+  const out = [], ls = (e.series || []).filter((l) => typeof l === "object");
+  for (let i = 0; i < ls.length;) {
+    let k = i + 1;
+    const chave = (l) => l.reps + "|" + (l.cargas || []).join("+");
+    while (k < ls.length && chave(ls[k]) === chave(ls[i])) k++;
+    const l = ls[i];
+    out.push((k - i) + " x " + repsTexto(l.reps) + ((l.cargas || []).length ? " — " + l.cargas.map(fmtKg).join(" + ") + " kg" : ""));
+    i = k;
+  }
+  if (e.obs) out.push("Obs.: " + e.obs);
+  return out;
+}
 function gerarPdf(f) {
   const { jsPDF } = window.jspdf;
   const doc = new jsPDF({ unit: "pt", format: "a4" });
@@ -1119,7 +1034,7 @@ function gerarPdf(f) {
       doc.setFont("helvetica", "bold"); doc.setFontSize(11);
       const nome = doc.splitTextToSize(txt((i + 1) + ". " + e.nome), maxW);
       doc.setFont("helvetica", "normal"); doc.setFontSize(10);
-      const ser = e.series.flatMap((s) => doc.splitTextToSize(txt(s), maxW - 14));
+      const ser = linhasPdf(e).flatMap((s) => doc.splitTextToSize(txt(s), maxW - 14));
       need(nome.length * 14 + ser.length * 13 + 8);
       doc.setFont("helvetica", "bold"); doc.setFontSize(11);
       doc.text(nome, M, y); y += nome.length * 14;
@@ -1162,8 +1077,24 @@ const hojeIdx = () => { const d = new Date().getDay(); return d === 0 ? null : d
 let feitos = LS.get("feitos", {});
 if (feitos.dia !== hojeISO()) feitos = { dia: hojeISO(), itens: {} };
 
-function serieHtml(s) {
-  return esc(s).replace(/\(([^()]*\d\s*(?:kg|placas?)[^()]*)\)/gi, '<span class="kg">($1)</span>');
+// Séries na tela: uma linha por série, com a carga editável ali mesmo.
+function linhasHtml(t, e, j) {
+  const ls = (e.series || []).filter((l) => typeof l === "object");
+  if (!ls.length) return "";
+  return `<ol class="linhas">${ls.map((l, i) => `<li><span class="ln">${i + 1}</span><span class="rp">${esc(repsTexto(l.reps))}</span>
+    <span class="cg">${(l.cargas.length ? l.cargas : [null]).map((c, k) => `<input class="kgin" type="text" inputmode="decimal" autocomplete="off" id="cg-${t.n}-${j}-${i}-${k}" data-cg="${t.n}|${j}|${i}|${k}" value="${c == null ? "" : fmtKg(c)}" placeholder="—" aria-label="Carga da série ${i + 1}${k ? " (" + (k + 1) + "ª)" : ""} em kg">`).join('<span class="mais">+</span>')}<span class="un">kg</span></span></li>`).join("")}</ol>`;
+}
+// Editor de séries (edição e exercício novo): repetições e carga separadas, uma linha por série.
+function editorLinhas(series, pref) {
+  return `<ol class="ed-linhas">${series.map((l, i) => `<li><span class="ln">${i + 1}</span>
+    <input class="txt rpin" id="${pref}-rp-${i}" data-lrp="${pref}|${i}" value="${esc(l.reps)}" autocomplete="off" placeholder="reps" aria-label="Repetições da série ${i + 1}">
+    <span class="cgs">${(l.cargas.length ? l.cargas : [""]).map((c, k) => `<input class="txt kged" type="text" inputmode="decimal" id="${pref}-cg-${i}-${k}" data-lcg="${pref}|${i}|${k}" value="${esc(c === "" || c == null ? "" : fmtKg(c))}" autocomplete="off" placeholder="—" aria-label="Carga da série ${i + 1} em kg">`).join('<span class="mais">+</span>')}<span class="un">kg</span><button class="mini" data-lmais="${pref}|${i}" aria-label="Outra carga nesta série (drop ou combinado)">+kg</button></span>
+    <button class="rm" data-lrm="${pref}|${i}" aria-label="Remover série ${i + 1}">×</button></li>`).join("")}</ol>`;
+}
+const copiaLinhas = (ls) => (ls || []).filter((l) => typeof l === "object").map((l) => ({ reps: l.reps, cargas: (l.cargas || []).slice() }));
+function lerLinhas(ls) {
+  return ls.map((l) => ({ reps: String(l.reps || "").replace(/\s+/g, " ").trim(), cargas: l.cargas.map(numCarga).filter((n) => n != null) }))
+    .filter((l) => l.reps || l.cargas.length);
 }
 function nomeHtml(nome) {
   return partes(nome).map((p, i) => `<span class="part">${i ? '<span class="plus">+</span>' : ""}${esc(p)}</span>`).join("");
@@ -1193,13 +1124,6 @@ function nomeExHtml(t, e, j) {
         <option value="__buscar">Buscar outro…</option></select></span>`;
   }).join("");
 }
-const comImagem = (e) => chaveEdb() ? (e.partes || []).filter((p) => p.id && p.fonte === "edb") : [];
-function execucaoHtml(e) {
-  return `<div class="exec">${comImagem(e).map((p) => `<figure class="carregando"><figcaption>${esc(p.n || p.base)}</figcaption>
-    <img class="gif" data-gif="${esc(p.id)}" alt="Demonstração animada: ${esc(p.n || p.base)}"><span class="gif-erro"></span></figure>`).join("")}
-    <p class="src">Animações: ExerciseDB</p></div>`;
-}
-
 function renderExercicio(t, e, j) {
   const k = `${state.ficha.carregadaEm}|${t.n}|${j}`;
   const ok = !!feitos.itens[k];
@@ -1211,14 +1135,14 @@ function renderExercicio(t, e, j) {
       <label class="field"><span>Nome do exercício</span>
         <input class="txt" id="ed-nome" data-ednome value="${esc(edicao.nome)}" autocomplete="off" placeholder="Digite para ver sugestões"></label>
       <ul class="sugs" id="sugs-ed" hidden></ul>
-      <div class="field"><span>Séries e cargas</span>
-      <ul class="ed-list">${edicao.series.map((s, i) => `<li>
-        <input class="txt" id="ser-${t.n}-${j}-${i}" data-ser="${i}" value="${esc(s)}" autocomplete="off" aria-label="Série ${i + 1}">
-        <button class="rm" data-rmserie="${i}" aria-label="Remover série ${i + 1}">×</button></li>`).join("")}</ul></div>
+      ${e.nomeOrig && e.nomeOrig !== e.nome ? `<p class="meta-line">Na ficha original: ${esc(e.nomeOrig)}</p>` : ""}
+      <label class="field"><span>Observações de execução</span>
+        <textarea class="txt obs-in" id="ed-obs" data-lobs="ed" rows="2" placeholder="Ex.: unilateral, pegada neutra, 2 s na descida">${esc(edicao.obs)}</textarea></label>
+      <div class="field"><span>Séries · repetições e carga</span>${editorLinhas(edicao.series, "ed")}</div>
       <div class="field"><span>Grupos musculares ${edicao.manual ? "(escolhidos por você)" : "(detectados pelo nome)"}</span>
         <div class="chips">${GRUPOS.map((g) => `<button class="chip" data-grupo="${esc(g)}" aria-pressed="${edicao.grupos.includes(g)}">${esc(g)}</button>`).join("")}</div></div>
       <div class="ed-actions">
-        <button class="btn ghost" data-addserie>+ Série</button>
+        <button class="btn ghost" data-laddserie="ed">+ Série</button>
         <button class="btn ghost" data-cancelar>Cancelar</button>
         <button class="btn" data-salvar>Salvar</button></div>
       <button class="btn ghost${edicao.remover ? " danger" : ""}" data-remover>${edicao.remover ? "Confirmar: remover este exercício" : "Remover exercício"}</button>`;
@@ -1226,15 +1150,13 @@ function renderExercicio(t, e, j) {
     const ps = pesosExercicio(e);
     const gs = GRUPOS.filter((g) => ps[g]).sort((a, b) => ps[b] - ps[a]).map((g) => ps[g] === 1 ? g : g + " " + fracao(ps[g]));
     const meta = [gs.length ? gs.join(" · ") : "Sem grupo muscular: toque em Editar", e.editadoEm ? "alterado em " + fmtData(e.editadoEm) : ""].filter(Boolean).join(" · ");
-    corpo = `${e.series.length ? `<ul class="series">${e.series.map((s) => `<li>${serieHtml(s)}</li>`).join("")}</ul>` : ""}
-      <div class="meta-line">${esc(meta)}</div>
-      ${abertos.has(id) ? execucaoHtml(e) : ""}`;
+    corpo = `${e.obs ? `<p class="obs">${esc(e.obs)}</p>` : ""}${linhasHtml(t, e, j)}
+      <div class="meta-line">${esc(meta)}</div>`;
   }
   return `<li class="ex${ok ? " done" : ""}${ed ? " editing" : ""}">
     <button class="check" data-feito="${esc(k)}" aria-pressed="${ok}" aria-label="Marcar ${esc(e.nome)} como feito">${ok ? "✓" : j + 1}</button>
     <div class="ex-body"><div class="ex-top"><h3>${ed ? nomeHtml(edicao.nome) : nomeExHtml(t, e, j)}</h3>
-      ${ed ? "" : `<div class="ex-acts"><button class="mini" data-editar="${id}" aria-label="Editar ${esc(e.nome)}">Editar</button>
-        ${comImagem(e).length ? `<button class="mini" data-exec="${id}" aria-expanded="${abertos.has(id)}">${abertos.has(id) ? "Fechar" : "Execução"}</button>` : ""}</div>`}</div>
+      ${ed ? "" : `<div class="ex-acts"><button class="mini" data-editar="${id}" aria-label="Editar ${esc(e.nome)}">Editar</button></div>`}</div>
     ${corpo}</div></li>`;
 }
 
@@ -1287,12 +1209,11 @@ function renderNovo() {
       <input class="txt" id="novo-nome" data-novonome value="${esc(novo.nome)}" autocomplete="off" placeholder="Digite: supino, remada, agachamento…"></label>
     <ul class="sugs" id="sugs-novo" hidden></ul>
     <p>Para um exercício combinado, separe com “+”, por exemplo: Rosca martelo + Tríceps na polia.</p>
-    <div class="field"><span>Séries e cargas</span>
-    <ul class="ed-list">${novo.series.map((s, i) => `<li>
-      <input class="txt" id="nser-${i}" data-nser="${i}" value="${esc(s)}" autocomplete="off" aria-label="Série ${i + 1}" placeholder="3 x 10 (20kg)">
-      <button class="rm" data-nrm="${i}" aria-label="Remover série ${i + 1}">×</button></li>`).join("")}</ul></div>
+    <label class="field"><span>Observações de execução</span>
+      <textarea class="txt obs-in" id="novo-obs" data-lobs="novo" rows="2" placeholder="Ex.: unilateral, pegada neutra, 2 s na descida">${esc(novo.obs)}</textarea></label>
+    <div class="field"><span>Séries · repetições e carga</span>${editorLinhas(novo.series, "novo")}</div>
     <div class="ed-actions">
-      <button class="btn ghost" data-naddserie>+ Série</button>
+      <button class="btn ghost" data-laddserie="novo">+ Série</button>
       <button class="btn ghost" data-ncancelar>Cancelar</button>
       <button class="btn" data-nsalvar>Adicionar</button></div></div>`;
 }
@@ -1319,8 +1240,7 @@ function renderTreino() {
       <button class="mini" data-renomear="${t.n}">Renomear</button></div></div>`;
   }
   if (hojeIdx() === null && i === 0) h += `<p class="note">Hoje é domingo, dia de descanso. Mostrando o treino de segunda.</p>`;
-  if (!window.claude && !chaveEdb()) h += `<p class="msg">Sem a chave do ExerciseDB, as animações e as sugestões ficam desligadas. Coloque a chave em <a href="#ajustes">Ajustes</a>.</p>`;
-  else if (!window.claude && catInfo.erro) h += `<p class="msg err">${esc(catInfo.erro)}</p>`;
+  if (catInfo.erro) h += `<p class="msg err">${esc(catInfo.erro)}</p>`;
   const nDuv = t.exercicios.reduce((a, e) => a + duvidas(e), 0);
   if (nDuv) h += `<p class="msg err">${nDuv === 1 ? "1 exercício para conferir" : nDuv + " exercícios para conferir"}: escolha o nome certo no campo em vermelho.</p>`;
   h += `<ol class="exs">${t.exercicios.map((e, j) => renderExercicio(t, e, j)).join("")}</ol>`;
@@ -1509,7 +1429,7 @@ async function mesclarBackup(d) {
 
 function renderBackup() {
   const r = state.restaurar;
-  return `<div class="card" id="card-backup"><h2>Backup dos dados<small>Ficha, fichas anteriores, check-ins e ajustes. A chave do ExerciseDB não entra no arquivo.</small></h2>
+  return `<div class="card" id="card-backup"><h2>Backup dos dados<small>Ficha, fichas anteriores, check-ins e ajustes.</small></h2>
     ${r ? `<p>Backup de ${fmtData(r.geradoEm)}: ${r.ficha ? "ficha “" + esc(r.ficha.titulo) + "”, " : ""}${r.arquivo.length} ficha(s) anterior(es) e ${r.log.length} check-in(s).</p>
       <p>Os dados serão somados aos deste aparelho. Se a ficha for diferente, a atual vai para Treinos anteriores.</p>
       <div class="row"><button class="btn ghost" data-bkcancelar>Cancelar</button><button class="btn" data-bkconfirmar>Restaurar</button></div>`
@@ -1574,20 +1494,10 @@ function renderAjustes() {
   if (!db) h += renderBackup();
   {
     const d = f ? f.treinos.reduce((a, t) => a + t.exercicios.reduce((b, e) => b + duvidas(e), 0), 0) : 0;
-    const uso = LS.get("edbUso", {}), usoMes = uso.mes === mesAtual() ? uso.n || 0 : 0;
-    h += `<div class="card"><h2>Catálogo de exercícios<small>ExerciseDB pelo RapidAPI: nomes, grupos musculares e animações. Os nomes são traduzidos para o português pelo app.</small></h2>
-      ${chaveEdb() ? `<p>${CAT ? `${CAT.length} exercícios carregados.` : catInfo.erro ? `<span class="duvida-txt">${esc(catInfo.erro)}</span>` : "Carregando o catálogo…"}
-        ${f && CAT ? (d ? ` ${d} nome(s) da ficha atual para conferir.` : " Todos os nomes da ficha atual estão padronizados.") : ""}</p>
-        <p>Requisições feitas por este aparelho em ${mesAtual().split("-").reverse().join("/")}: <b>${usoMes}</b>${uso.resta != null && uso.mes === mesAtual() ? ` · restantes no plano: <b>${uso.resta}</b>` : ""}. O plano Pro tem 2.300 por mês; cada abertura do app usa 1 e cada animação aberta usa 1.</p>
-        <div class="row">${CAT && f ? `<button class="btn ghost" data-repadronizar>Padronizar a ficha de novo</button>` : ""}${!CAT ? `<button class="btn ghost" data-recarregarcat>Tentar de novo</button>` : ""}<button class="btn ghost" data-trocarchave>Trocar a chave</button></div>`
-      : `<p>Cole aqui a sua chave do RapidAPI (X-RapidAPI-Key). Ela fica salva só neste aparelho.</p>`}
-      ${!chaveEdb() || state.trocarChave ? `<div class="row"><input class="txt" type="password" id="edb-chave" autocomplete="off" placeholder="Chave do RapidAPI" style="flex:1 1 200px" aria-label="Chave do RapidAPI">
-        <button class="btn" data-salvarchave style="flex:0 0 auto">Salvar chave</button></div>
-        <p>Onde achar: no site do RapidAPI, abra o ExerciseDB e vá em Playground. A chave aparece no campo X-RapidAPI-Key. Também fica em My Apps › Authorization.</p>
-        ${chaveEdb() ? `<button class="btn ghost danger" data-removerchave>Remover a chave deste aparelho</button>` : ""}` : ""}
-      <label class="opt"><input type="checkbox" id="opt-gifpreto" data-opt="gifPreto"${opts.gifPreto !== false ? " checked" : ""}>
-        <span>Animações com fundo preto<small>Inverte as cores do GIF para combinar com o tema. Desligue para ver o original, com fundo branco.</small></span></label>
-      <p class="src"><a href="https://rapidapi.com/justin-WFnsXH_t6/api/exercisedb" target="_blank" rel="noopener">ExerciseDB no RapidAPI</a></p></div>`;
+    h += `<div class="card"><h2>Catálogo de exercícios<small>Nomes e grupos musculares do free-exercise-db (domínio público), traduzidos para o português. Vem junto com o app.</small></h2>
+      <p>${CAT ? `${CAT.length} exercícios no catálogo.${f ? (d ? ` ${d} nome(s) da ficha atual para conferir.` : " Todos os nomes da ficha atual estão padronizados.") : ""}` : catInfo.erro ? `<span class="duvida-txt">${esc(catInfo.erro)}</span>` : "Carregando o catálogo…"}</p>
+      ${CAT && f ? `<button class="btn ghost" data-repadronizar>Padronizar a ficha de novo</button><p>Refaz a busca dos nomes. As escolhas que você já fez são mantidas.</p>` : ""}
+      <p class="src"><a href="https://github.com/yuhonas/free-exercise-db" target="_blank" rel="noopener">github.com/yuhonas/free-exercise-db</a></p></div>`;
   }
   if (TESTE) h += `<div class="card"><h2>Versão de teste<small>Os dados desta versão são separados dos da versão principal. O que você faz aqui não muda a principal.</small></h2>
     ${state.copiar ? `<p>Isso substitui a ficha, o arquivo, o log e os ajustes desta versão de teste pelos da principal.</p>
@@ -1623,14 +1533,12 @@ window.addEventListener("unhandledrejection", (ev) => { toast("Algo deu errado: 
 
 function render() {
   if (TESTE) $("selo").hidden = false;
-  document.body.classList.toggle("gif-escuro", opts.gifPreto !== false);
   if (state.ficha) { $("titulo").textContent = state.ficha.titulo; $("sub").textContent = "Ficha de " + fmtData(state.ficha.carregadaEm); }
   document.querySelectorAll("nav.menu a").forEach((a) => { if (a.dataset.page === state.page) a.setAttribute("aria-current", "page"); else a.removeAttribute("aria-current"); });
   $("dock").hidden = state.page !== "treino" && !timer;
   if (state.loading) { $("main").innerHTML = `<p class="note" style="margin-top:16px">Carregando…</p>`; return; }
   const r = { treino: renderTreino, anteriores: renderAnteriores, analises: renderAnalises, ajustes: renderAjustes }[state.page];
   $("main").innerHTML = r();
-  preencherGifs();
 }
 
 let toastT;
@@ -1646,7 +1554,8 @@ window.addEventListener("hashchange", () => irPara(location.hash.slice(1)));
 
 function abrirEdicao(id) {
   const e = exAt(id);
-  edicao = { id, nome: e.nome, series: e.series.length ? [...e.series] : [""], grupos: [...gruposExercicio(e)], manual: !!(e.grupos && e.grupos.length), escolhas: {} };
+  const ls = copiaLinhas(e.series);
+  edicao = { id, nome: e.nome, obs: e.obs || "", series: ls.length ? ls : [{ reps: "10", cargas: [] }], grupos: [...gruposExercicio(e)], manual: !!(e.grupos && e.grupos.length), escolhas: {} };
   novo = null;
   render();
   const inp = $("ed-nome");
@@ -1661,9 +1570,6 @@ document.addEventListener("click", async (ev) => {
   if ((b = el("[data-feito]"))) { const k = b.dataset.feito; if (feitos.itens[k]) delete feitos.itens[k]; else feitos.itens[k] = 1; LS.set("feitos", feitos); render(); return; }
   if ((b = el("[data-pdf]"))) { const id = b.dataset.pdf; const f = id === "atual" ? state.ficha : state.arquivo.find((a) => a.id === id); if (f) baixarPdf(f); return; }
 
-  // Imagens de execução
-  if ((b = el("[data-exec]"))) { const id = b.dataset.exec; if (abertos.has(id)) abertos.delete(id); else abertos.add(id); render(); return; }
-
   // Sugestões do catálogo
   if ((b = el("[data-sug]"))) {
     const c = CAT_BY[b.dataset.id], alvo = b.dataset.sug;
@@ -1677,15 +1583,31 @@ document.addEventListener("click", async (ev) => {
   }
 
   // Adicionar exercício
-  if ((b = el("[data-novo]"))) { novo = { n: +b.dataset.novo, nome: "", series: ["3 x 10"], escolhas: {} }; edicao = null; render(); $("novo-nome")?.focus(); return; }
+  if ((b = el("[data-novo]"))) {
+    novo = { n: +b.dataset.novo, nome: "", obs: "", series: [0, 1, 2].map(() => ({ reps: "10", cargas: [] })), escolhas: {} };
+    edicao = null; render(); $("novo-nome")?.focus(); return;
+  }
+  // Editor de séries (vale para edição e exercício novo)
+  if ((b = el("[data-laddserie]"))) {
+    const o = b.dataset.laddserie === "ed" ? edicao : novo;
+    const ult = o.series[o.series.length - 1] || { reps: "10", cargas: [] };
+    o.series.push({ reps: ult.reps, cargas: ult.cargas.slice() }); render();
+    $(b.dataset.laddserie + "-rp-" + (o.series.length - 1))?.focus(); return;
+  }
+  if ((b = el("[data-lmais]"))) {
+    const [pref, i] = b.dataset.lmais.split("|"), o = pref === "ed" ? edicao : novo;
+    if (!o.series[+i].cargas.length) o.series[+i].cargas.push("");
+    o.series[+i].cargas.push(""); render();
+    $(pref + "-cg-" + i + "-" + (o.series[+i].cargas.length - 1))?.focus(); return;
+  }
+  if ((b = el("[data-lrm]"))) { const [pref, i] = b.dataset.lrm.split("|"); (pref === "ed" ? edicao : novo).series.splice(+i, 1); render(); return; }
   if (novo) {
-    if (el("[data-naddserie]")) { novo.series.push(novo.series[novo.series.length - 1] || ""); render(); const ins = document.querySelectorAll("[data-nser]"); ins[ins.length - 1]?.focus(); return; }
-    if ((b = el("[data-nrm]"))) { novo.series.splice(+b.dataset.nrm, 1); render(); return; }
     if (el("[data-ncancelar]")) { novo = null; render(); return; }
     if (el("[data-nsalvar]")) {
       const nome = novo.nome.replace(/\s+/g, " ").trim();
       if (!nome) { toast("Escreva o nome do exercício."); $("novo-nome")?.focus(); return; }
-      const e = { nome, series: novo.series.map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean), editadoEm: new Date().toISOString() };
+      const e = { nome, series: lerLinhas(novo.series), editadoEm: new Date().toISOString() };
+      const obs = novo.obs.replace(/\s+/g, " ").trim(); if (obs) e.obs = obs;
       if (CAT) { e.partes = partesDigitadas(nome, novo.escolhas); e.nomeOrig = nome; e.nome = nomeDasPartes(e.partes); }
       const t = state.ficha.treinos.find((x) => x.n === novo.n);
       t.exercicios.push(e);
@@ -1695,15 +1617,6 @@ document.addEventListener("click", async (ev) => {
     }
   }
 
-  if (el("[data-salvarchave]")) {
-    const v = ($("edb-chave").value || "").trim();
-    if (!v) { toast("Cole a chave antes de salvar."); return; }
-    LS.set("edbChave", v); state.trocarChave = false; catPromise = null; gifs.clear();
-    render(); toast("Chave salva. Carregando o catálogo…");
-    await iniciarCatalogo(); return;
-  }
-  if (el("[data-trocarchave]")) { state.trocarChave = !state.trocarChave; render(); $("edb-chave")?.focus(); return; }
-  if (el("[data-removerchave]")) { LS.set("edbChave", ""); state.trocarChave = false; CAT = null; CAT_BY = {}; catPromise = null; gifs.clear(); render(); toast("Chave removida deste aparelho."); return; }
   if (el("[data-recarregarcat]")) { await iniciarCatalogo(); return; }
   if (el("[data-repadronizar]")) {
     const d = padronizarFicha(state.ficha, true);
@@ -1729,14 +1642,6 @@ document.addEventListener("click", async (ev) => {
       edicao.grupos = edicao.grupos.includes(g) ? edicao.grupos.filter((x) => x !== g) : [...edicao.grupos, g];
       edicao.manual = true; render(); return;
     }
-    if (el("[data-addserie]")) {
-      edicao.series.push(edicao.series[edicao.series.length - 1] || "");
-      render();
-      const ins = document.querySelectorAll("[data-ser]"); const last = ins[ins.length - 1];
-      if (last) { last.focus(); last.select(); }
-      return;
-    }
-    if ((b = el("[data-rmserie]"))) { edicao.series.splice(+b.dataset.rmserie, 1); render(); return; }
     if (el("[data-cancelar]")) { edicao = null; render(); return; }
     if (el("[data-salvar]")) {
       const e = exAt(edicao.id);
@@ -1744,7 +1649,8 @@ document.addEventListener("click", async (ev) => {
       const novoNome = edicao.nome.replace(/\s+/g, " ").trim() || e.nome;
       if (CAT && novoNome !== e.nome) { e.partes = partesDigitadas(novoNome, edicao.escolhas); e.nome = nomeDasPartes(e.partes); }
       else e.nome = novoNome;
-      e.series = edicao.series.map((s) => s.replace(/\s+/g, " ").trim()).filter(Boolean);
+      e.series = lerLinhas(edicao.series);
+      const obs = edicao.obs.replace(/\s+/g, " ").trim(); if (obs) e.obs = obs; else delete e.obs;
       if (edicao.manual) e.grupos = GRUPOS.filter((g) => edicao.grupos.includes(g)); else delete e.grupos;
       e.editadoEm = new Date().toISOString();
       try { await salvarFichaAtual(); edicao = null; render(); toast("Exercício salvo."); }
@@ -1784,7 +1690,7 @@ document.addEventListener("click", async (ev) => {
   if (el("[data-fecharcheckin]")) { checkin = null; render(); return; }
   if ((b = el("[data-confirmarcheckin]"))) {
     const t = state.ficha.treinos.find((x) => x.n === checkin.n);
-    const itens = t.exercicios.map((e, j) => checkin.sel[j] ? { nome: e.nome, series: [...e.series], ...statsExercicio(e) } : null).filter(Boolean);
+    const itens = t.exercicios.map((e, j) => checkin.sel[j] ? { nome: e.nome, series: copiaLinhas(e.series), ...statsExercicio(e) } : null).filter(Boolean);
     const tot = totaisDe(itens);
     const entry = {
       id: checkin.data + "_T" + t.n + "_" + Date.now().toString(36),
@@ -1883,16 +1789,19 @@ document.addEventListener("click", async (ev) => {
 
 document.addEventListener("input", (ev) => {
   const d = ev.target.dataset || {};
-  if (edicao && d.ser != null) edicao.series[+d.ser] = ev.target.value;
+  if (d.lrp) { const [pref, i] = d.lrp.split("|"), o = pref === "ed" ? edicao : novo; if (o) o.series[+i].reps = ev.target.value; }
+  if (d.lcg) { const [pref, i, k] = d.lcg.split("|"), o = pref === "ed" ? edicao : novo; if (o) { const c = o.series[+i].cargas; while (c.length <= +k) c.push(""); c[+k] = ev.target.value; } }
+  if (d.lobs) { const o = d.lobs === "ed" ? edicao : novo; if (o) o.obs = ev.target.value; }
   if (edicao && d.ednome != null) { edicao.nome = ev.target.value; mostrarSugestoes("sugs-ed", ev.target.value, "ed"); }
   if (novo && d.novonome != null) { novo.nome = ev.target.value; mostrarSugestoes("sugs-novo", ev.target.value, "novo"); }
-  if (novo && d.nser != null) novo.series[+d.nser] = ev.target.value;
 });
 document.addEventListener("keydown", (ev) => {
   if (ev.key !== "Enter") return;
   const d = ev.target.dataset || {};
-  if (edicao && (d.ser != null || d.ednome != null)) { ev.preventDefault(); document.querySelector("[data-salvar]")?.click(); }
-  if (novo && (d.novonome != null || d.nser != null)) { ev.preventDefault(); document.querySelector("[data-nsalvar]")?.click(); }
+  if (ev.target.tagName === "TEXTAREA") return;
+  if (edicao && (d.ednome != null || (d.lrp || d.lcg || "").startsWith("ed|"))) { ev.preventDefault(); document.querySelector("[data-salvar]")?.click(); }
+  if (novo && (d.novonome != null || (d.lrp || d.lcg || "").startsWith("novo|"))) { ev.preventDefault(); document.querySelector("[data-nsalvar]")?.click(); }
+  if (d.cg) { ev.preventDefault(); ev.target.blur(); }
   if (ev.target.id === "nome-treino") { ev.preventDefault(); document.querySelector("[data-salvarnome]")?.click(); }
   if (ev.target.id === "titulo-ficha") { ev.preventDefault(); document.querySelector("[data-salvartitulo]")?.click(); }
 });
@@ -1900,6 +1809,16 @@ document.addEventListener("keydown", (ev) => {
 document.addEventListener("change", async (ev) => {
   const t = ev.target;
   if (t.dataset && t.dataset.ck != null && checkin) { checkin.sel[+t.dataset.ck] = t.checked; render(); return; }
+  if (t.dataset && t.dataset.cg) {
+    const [n, j, i, k] = t.dataset.cg.split("|").map(Number);
+    const e = state.ficha.treinos.find((x) => x.n === n).exercicios[j], l = e.series[i];
+    const antes = l.cargas.slice(), v = numCarga(t.value);
+    if (v == null) l.cargas.splice(k, 1); else { while (l.cargas.length < k) l.cargas.push(l.cargas[l.cargas.length - 1] ?? v); l.cargas[k] = v; }
+    e.editadoEm = new Date().toISOString();
+    try { await salvarFichaAtual(); toast(v == null ? "Carga removida da série " + (i + 1) + "." : "Série " + (i + 1) + ": " + fmtKg(v) + " kg."); }
+    catch (err) { l.cargas = antes; toast("Não consegui salvar (" + (err.code || err.message) + ")."); }
+    render(); return;
+  }
   if (t.dataset && t.dataset.escolha) {
     const [n, j, k] = t.dataset.escolha.split("|").map(Number);
     if (t.value === "__buscar") { abrirEdicao(n + "|" + j); return; }
@@ -1910,7 +1829,7 @@ document.addEventListener("change", async (ev) => {
       const c = CAT_BY[t.value], i = (p.cands || []).indexOf(t.value);
       const nome = c ? c.n : (p.candNomes || [])[i];
       if (!nome) { toast("Não encontrei esse exercício. Recarregue o app e tente de novo."); render(); return; }
-      Object.assign(p, { id: t.value, n: nome, st: "ok", escolhido: true, fonte: "edb" });
+      Object.assign(p, { id: t.value, n: nome, st: "ok", escolhido: true, fonte: "fdb" });
       if (c) Object.assign(p, gruposDoCatalogo(c));
       else if (p.candGp && p.candGp[i]) Object.assign(p, { gp: p.candGp[i], gs: (p.candGs && p.candGs[i]) || [] });
     }
@@ -2039,7 +1958,7 @@ function parar(silencioso) {
 // Dentro do claude.ai o app roda numa moldura que bloqueia links para outros apps; o atalho só funciona na versão do GitHub.
 const EMBUTIDO = !!window.claude;
 const APP_URL = EMBUTIDO ? "https://claude.ai/artifact/DXGGZj3r2L4xfM1TUuEVB4" : location.href.split("#")[0];
-const opts = Object.assign({ atalho: !EMBUTIDO, voltar: false, gifPreto: true }, LS.get("opts", {}));
+const opts = Object.assign({ atalho: !EMBUTIDO, voltar: false }, LS.get("opts", {}));
 function linkAtalho(seg) {
   let u = "shortcuts://x-callback-url/run-shortcut?name=Descanso&input=text&text=" + seg;
   if (opts.voltar) u += "&x-success=" + encodeURIComponent(APP_URL + "#treino");
@@ -2087,15 +2006,16 @@ render();
     ]);
   }
   await carregar();
+  if (state.normalizou) { try { await salvarFichaAtual(); } catch {} }
   render();
   if (state.migrou) toast("Seus dados da versão de teste foram trazidos para cá.");
   await iniciarCatalogo();
 })();
-// Carrega o catálogo (1 requisição) e, se a ficha ainda não usa o ExerciseDB, padroniza os nomes.
+// Carrega o catálogo e, se a ficha ainda não foi padronizada com ele, padroniza os nomes.
 function atualizarDoCatalogo(f) {
   let mudou = false;
   for (const t of f.treinos) for (const e of t.exercicios) {
-    for (const p of e.partes || []) if (p.id && p.fonte === "edb" && CAT_BY[p.id]) {
+    for (const p of e.partes || []) if (p.id && p.fonte === "fdb" && CAT_BY[p.id]) {
       const c = CAT_BY[p.id];
       if (p.n !== c.n || String(p.gp) !== String(c.p) || String(p.gs) !== String(c.s)) { Object.assign(p, { n: c.n, ...gruposDoCatalogo(c) }); mudou = true; }
     }
@@ -2109,7 +2029,7 @@ async function iniciarCatalogo() {
   if (c && precisaPadronizar(state.ficha)) {
     const d = padronizarFicha(state.ficha, true);
     try { await salvarFichaAtual(); } catch {}
-    toast(d ? `Ficha padronizada com o ExerciseDB. ${d} nome(s) para conferir em vermelho.` : "Ficha padronizada com o ExerciseDB.");
+    toast(d ? `Ficha padronizada com o catálogo. ${d} nome(s) para conferir em vermelho.` : "Ficha padronizada com o catálogo.");
   } else if (!c && catInfo.erro) toast(catInfo.erro);
   render();
 }
