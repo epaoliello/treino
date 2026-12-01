@@ -146,6 +146,7 @@ ol.exs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction:
 .sugs b { display: block; font-weight: 600; font-size: 15px; }
 .sugs small { display: block; color: var(--muted); font-size: 12px; }
 .add-ex { width: 100%; margin-top: 8px; }
+.dias-grade { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 /* Séries: uma linha por série, carga editável */
 .linhas, .ed-linhas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .linhas li { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; background: var(--chip); border-radius: 8px; padding: 3px 4px 3px 8px; }
@@ -158,10 +159,15 @@ ol.exs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction:
 .kgin::placeholder, .kged::placeholder { color: var(--muted); }
 .un { font-size: 13px; color: var(--muted); font-weight: 600; }
 .mais { color: var(--muted); font-weight: 700; }
-.ed-linhas li { display: grid; grid-template-columns: 16px 58px 1fr 36px; align-items: center; gap: 6px; }
-.ed-linhas .rpin { width: 100%; padding: 8px 6px; text-align: center; }
-.ed-linhas .cgs { justify-content: flex-start; gap: 3px; }
-.ed-linhas .kged { width: 54px; text-align: right; padding: 8px 6px; flex: none; }
+.ed-linhas li { display: grid; grid-template-columns: 14px minmax(0, .95fr) minmax(0, 1.6fr) 34px; column-gap: 5px; align-items: center; gap: 6px; }
+.ed-linhas .rpin { width: 100%; padding: 8px 3px; text-align: center; }
+.ed-linhas .cgs { justify-content: flex-start; gap: 4px; flex-wrap: nowrap; min-width: 0; }
+.ed-linhas .kged { width: 100%; min-width: 0; flex: 1 1 auto; text-align: right; padding: 8px 4px; }
+.ed-linhas .mais-btn { min-width: 30px; font-size: 18px; padding: 4px 6px; }
+.nomes { display: flex; flex-direction: column; gap: 6px; }
+.nome-linha { display: grid; grid-template-columns: 16px 1fr auto; gap: 6px; align-items: center; }
+.nome-linha .rm { width: 36px; height: 38px; border: 1px solid var(--line); background: transparent; border-radius: 8px; font-size: 20px; color: var(--muted); }
+.add-nome { align-self: flex-start; margin-top: 6px; }
 .ed-linhas .mini { padding: 6px 7px; font-size: 13px; }
 .ed-linhas .rm { width: 36px; height: 36px; border: 1px solid var(--line); background: transparent; border-radius: 8px; font-size: 20px; color: var(--muted); }
 .obs { margin: 0; font-size: 14px; color: var(--muted); font-style: italic; }
@@ -685,6 +691,19 @@ function pesosGrupos(gp, gs) {
   return out;
 }
 const pesosCatalogo = (c) => pesosGrupos(c.p, c.s);
+// Nomes digitados, um por campo; usa o exercício escolhido nas sugestões quando o texto bate com ele.
+function partesDeNomes(nomes, escolhas) {
+  return nomes.map((txt, k) => { const id = escolhas[k]; return id && CAT_BY[id] && CAT_BY[id].n === txt.trim() ? parteEscolhida(txt.trim(), id) : parteDe(txt); });
+}
+const limparNomes = (ns) => ns.map((x) => x.replace(/\s+/g, " ").trim()).filter(Boolean);
+function camposNomes(pref, nomes) {
+  return `<div class="field"><span>${nomes.length > 1 ? "Exercícios combinados (mesmas séries)" : "Exercício"}</span>
+    <div class="nomes">${nomes.map((nm, k) => `<div class="nome-linha"><span class="ln">${nomes.length > 1 ? k + 1 : ""}</span>
+      <input class="txt" id="${pref}-nome-${k}" data-lnome="${pref}|${k}" value="${esc(nm)}" autocomplete="off" placeholder="Digite: supino, remada, agachamento…" aria-label="Nome do exercício ${k + 1}">
+      ${nomes.length > 1 ? `<button class="rm" data-lnrm="${pref}|${k}" aria-label="Tirar o exercício ${k + 1}">×</button>` : ""}</div>
+      <ul class="sugs" id="sugs-${pref}-${k}" hidden></ul>`).join("")}</div>
+    <button class="mini add-nome" data-lnadd="${pref}">+ Exercício combinado</button></div>`;
+}
 function partesDigitadas(nome, escolhas) {
   return partes(nome).map((txt) => { const id = escolhas[txt.trim()]; return id && CAT_BY[id] ? parteEscolhida(txt.trim(), id) : parteDe(txt); });
 }
@@ -1038,7 +1057,8 @@ function gerarPdf(f) {
     need(60);
     doc.setDrawColor(30); doc.setLineWidth(1.2); doc.line(M, y, W - M, y); y += 18;
     doc.setFont("helvetica", "bold"); doc.setFontSize(14);
-    doc.text(txt((DIAS[t.n - 1] || "Dia extra") + "  —  Treino " + t.n + (t.nome ? " · " + t.nome : "")), M, y); y += 18;
+    const ds = diasDoTreino(t.n, f);
+    doc.text(txt("Treino " + t.n + (t.nome ? " · " + t.nome : "") + "  —  " + (ds.length ? listaDias(ds) : "sem dia definido")), M, y); y += 18;
     t.exercicios.forEach((e, i) => {
       doc.setFont("helvetica", "bold"); doc.setFontSize(11);
       const nome = doc.splitTextToSize(txt((i + 1) + ". " + e.nome), maxW);
@@ -1096,26 +1116,54 @@ function linhasHtml(t, e, j) {
 // Editor de séries (edição e exercício novo): repetições e carga separadas, uma linha por série.
 function editorLinhas(series, pref) {
   return `<ol class="ed-linhas">${series.map((l, i) => `<li><span class="ln">${i + 1}</span>
-    <input class="txt rpin" id="${pref}-rp-${i}" data-lrp="${pref}|${i}" value="${esc(l.reps)}" autocomplete="off" placeholder="reps" aria-label="Repetições da série ${i + 1}">
-    <span class="cgs">${(l.cargas.length ? l.cargas : [""]).map((c, k) => `<input class="txt kged" type="text" inputmode="decimal" id="${pref}-cg-${i}-${k}" data-lcg="${pref}|${i}|${k}" value="${esc(c === "" || c == null ? "" : fmtKg(c))}" autocomplete="off" placeholder="—" aria-label="Carga da série ${i + 1} em kg">`).join('<span class="mais">+</span>')}<span class="un">kg</span><button class="mini" data-lmais="${pref}|${i}" aria-label="Outra carga nesta série (drop ou combinado)">+kg</button></span>
-    <button class="rm" data-lrm="${pref}|${i}" aria-label="Remover série ${i + 1}">×</button></li>`).join("")}</ol>`;
+    <input class="txt rpin" id="${pref}-rp-${i}" data-lrp="${pref}|${i}" value="${esc(l.reps)}" autocomplete="off" placeholder="reps" aria-label="Repetições da série ${i + 1} (use + para combinar, ex.: 10+10)">
+    <span class="cgs"><input class="txt kged" type="text" inputmode="decimal" id="${pref}-cg-${i}" data-lcg="${pref}|${i}" value="${esc(l.cg)}" autocomplete="off" placeholder="kg" aria-label="Carga da série ${i + 1} em kg (use + para drop ou combinado, ex.: 20+15)">
+      <button class="mini mais-btn" data-lplus="${pref}|${i}" aria-label="Inserir + na carga da série ${i + 1}">+</button></span>
+    <button class="rm" data-lrm="${pref}|${i}" aria-label="Remover série ${i + 1}">×</button></li>`).join("")}</ol>
+    <p class="note">Use “+” para drop ou exercícios combinados: reps 10+10+8, carga 20+15+10.</p>`;
 }
-const copiaLinhas = (ls) => (ls || []).filter((l) => typeof l === "object").map((l) => ({ reps: l.reps, cargas: (l.cargas || []).slice() }));
+const cargasTexto = (cs) => (cs || []).map(fmtKg).join("+");
+const lerCargas = (txt) => String(txt || "").split("+").map(numCarga).filter((n) => n != null);
+const copiaLinhas = (ls) => (ls || []).filter((l) => typeof l === "object").map((l) => ({ reps: String(l.reps || "").replace(/\s*\+\s*/g, "+"), cg: cargasTexto(l.cargas) }));
 function lerLinhas(ls) {
-  return ls.map((l) => ({ reps: String(l.reps || "").replace(/\s+/g, " ").trim(), cargas: l.cargas.map(numCarga).filter((n) => n != null) }))
+  return ls.map((l) => ({ reps: String(l.reps || "").replace(/\s*\+\s*/g, " + ").replace(/\s+/g, " ").trim(), cargas: lerCargas(l.cg) }))
     .filter((l) => l.reps || l.cargas.length);
 }
 function nomeHtml(nome) {
   return partes(nome).map((p, i) => `<span class="part">${i ? '<span class="plus">+</span>' : ""}${esc(p)}</span>`).join("");
 }
 const fichaId = () => state.ficha && state.ficha.carregadaEm;
+// Dia da semana (0 = segunda) → treino. Sem "dias" na ficha, vale Treino 1 na segunda, Treino 2 na terça…
+function mapaDias(f) { return Array.isArray(f.dias) ? f.dias.slice(0, 6) : DIAS.map((_, i) => f.treinos.some((t) => t.n === i + 1) ? i + 1 : null); }
+function treinoDoDia(i, f = state.ficha) {
+  if (!f) return null;
+  const n = mapaDias(f)[i];
+  return n ? f.treinos.find((t) => t.n === n) || null : null;
+}
+const diasDoTreino = (n, f = state.ficha) => DIAS.filter((_, i) => { const t = treinoDoDia(i, f); return t && t.n === n; });
+function listaDias(ds) { ds = ds.map((d) => d.toLowerCase()); return ds.length < 2 ? ds.join("") : ds.slice(0, -1).join(", ") + " e " + ds[ds.length - 1]; }
+// Preenche os dias sem treino repetindo os treinos em ordem: com 3 treinos, quinta = 1, sexta = 2, sábado = 3.
+function repetirTreinos(f) {
+  const dias = mapaDias(f), ns = f.treinos.map((t) => t.n).sort((a, b) => a - b);
+  let feitos = 0;
+  if (!ns.length) return 0;
+  // Cada dia livre recebe o treino seguinte ao do dia anterior (depois do último, volta ao primeiro).
+  dias.forEach((n, i) => {
+    if (n) return;
+    const ant = i ? dias[i - 1] : null, pos = ns.indexOf(ant);
+    dias[i] = pos < 0 ? ns[0] : ns[(pos + 1) % ns.length]; feitos++;
+  });
+  f.dias = dias;
+  return feitos;
+}
+const diaDaSemana = (s) => (parseD(s).getDay() + 6) % 7;
 const checkinDe = (n, data) => state.log.find((l) => l.fichaId === fichaId() && l.treino === n && l.data === data);
 
 function renderDays() {
   const hoje = hojeIdx(), semana = semanaDe(hojeISO());
   return `<nav class="days" role="tablist" aria-label="Dias da semana">${SIGLAS.map((s, i) => {
-    const t = state.ficha && state.ficha.treinos.find((x) => x.n === i + 1);
-    const feito = t && state.log.some((l) => l.fichaId === fichaId() && l.treino === t.n && semanaDe(l.data) === semana);
+    const t = treinoDoDia(i);
+    const feito = t && state.log.some((l) => l.fichaId === fichaId() && l.treino === t.n && semanaDe(l.data) === semana && diaDaSemana(l.data) === i);
     return `<button class="day${i === hoje ? " today" : ""}${feito ? " checked" : ""}" role="tab" aria-selected="${state.tab === i}" data-tab="${i}">${s}<small>${t ? "T" + t.n : "—"}</small></button>`;
   }).join("")}</nav>`;
 }
@@ -1141,13 +1189,11 @@ function renderExercicio(t, e, j) {
   let corpo;
   if (ed) {
     corpo = `
-      <label class="field"><span>Nome do exercício</span>
-        <input class="txt" id="ed-nome" data-ednome value="${esc(edicao.nome)}" autocomplete="off" placeholder="Digite para ver sugestões"></label>
-      <ul class="sugs" id="sugs-ed" hidden></ul>
+      ${camposNomes("ed", edicao.nomes)}
       ${e.nomeOrig && e.nomeOrig !== e.nome ? `<p class="meta-line">Na ficha original: ${esc(e.nomeOrig)}</p>` : ""}
       <label class="field"><span>Observações de execução</span>
         <textarea class="txt obs-in" id="ed-obs" data-lobs="ed" rows="2" placeholder="Ex.: unilateral, pegada neutra, 2 s na descida">${esc(edicao.obs)}</textarea></label>
-      <div class="field"><span>Séries · repetições e carga</span>${editorLinhas(edicao.series, "ed")}</div>
+      <div class="field"><span>Séries · repetições · carga em kg</span>${editorLinhas(edicao.series, "ed")}</div>
       <div class="field"><span>Grupos musculares ${edicao.manual ? "(escolhidos por você)" : "(detectados pelo nome)"}</span>
         <div class="chips">${GRUPOS.map((g) => `<button class="chip" data-grupo="${esc(g)}" aria-pressed="${edicao.grupos.includes(g)}">${esc(g)}</button>`).join("")}</div></div>
       <div class="ed-actions">
@@ -1164,7 +1210,7 @@ function renderExercicio(t, e, j) {
   }
   return `<li class="ex${ok ? " done" : ""}${ed ? " editing" : ""}">
     <button class="check" data-feito="${esc(k)}" aria-pressed="${ok}" aria-label="Marcar ${esc(e.nome)} como feito">${ok ? "✓" : j + 1}</button>
-    <div class="ex-body"><div class="ex-top"><h3>${ed ? nomeHtml(edicao.nome) : nomeExHtml(t, e, j)}</h3>
+    <div class="ex-body"><div class="ex-top"><h3>${ed ? nomeHtml(limparNomes(edicao.nomes).join(" + ") || "Exercício") : nomeExHtml(t, e, j)}</h3>
       ${ed ? "" : `<div class="ex-acts"><button class="mini" data-editar="${id}" aria-label="Editar ${esc(e.nome)}">Editar</button></div>`}</div>
     ${corpo}</div></li>`;
 }
@@ -1214,13 +1260,10 @@ function renderCheckin(t) {
 
 function renderNovo() {
   return `<div class="card novo"><h2>Novo exercício</h2>
-    <label class="field"><span>Exercício</span>
-      <input class="txt" id="novo-nome" data-novonome value="${esc(novo.nome)}" autocomplete="off" placeholder="Digite: supino, remada, agachamento…"></label>
-    <ul class="sugs" id="sugs-novo" hidden></ul>
-    <p>Para um exercício combinado, separe com “+”, por exemplo: Rosca martelo + Tríceps na polia.</p>
+    ${camposNomes("novo", novo.nomes)}
     <label class="field"><span>Observações de execução</span>
       <textarea class="txt obs-in" id="novo-obs" data-lobs="novo" rows="2" placeholder="Ex.: unilateral, pegada neutra, 2 s na descida">${esc(novo.obs)}</textarea></label>
-    <div class="field"><span>Séries · repetições e carga</span>${editorLinhas(novo.series, "novo")}</div>
+    <div class="field"><span>Séries · repetições · carga em kg</span>${editorLinhas(novo.series, "novo")}</div>
     <div class="ed-actions">
       <button class="btn ghost" data-laddserie="novo">+ Série</button>
       <button class="btn ghost" data-ncancelar>Cancelar</button>
@@ -1234,17 +1277,24 @@ function renderTreino() {
       <label class="btn ghost" for="bkin">Restaurar backup<input type="file" id="bkin" accept="application/json,.json"></label></section>`;
   }
   const i = state.tab;
-  const t = state.ficha.treinos.find((x) => x.n === i + 1);
+  const t = treinoDoDia(i);
   let h = renderDays();
-  if (!t) return h + `<div class="dayhead"><h2>${DIAS[i]}</h2></div><div class="empty"><strong>Sem treino</strong>A ficha atual não tem o Treino ${i + 1}.</div>
-    <button class="btn ghost add-ex" data-criartreino="${i + 1}">+ Criar o Treino ${i + 1} para ${DIAS[i].toLowerCase()}</button>`;
+  if (!t) {
+    const livres = mapaDias(state.ficha).filter((n) => !n).length, tem = state.ficha.treinos.length;
+    return h + `<div class="dayhead"><h2>${DIAS[i]}</h2></div><div class="empty"><strong>Sem treino</strong>Nenhum treino está marcado para ${DIAS[i].toLowerCase()}.</div>
+      ${tem ? `<button class="btn add-ex" data-repetir>Repetir os treinos nos dias livres</button><p class="note">Os ${livres} dia(s) livre(s) recebem os treinos em sequência, continuando a partir do dia anterior.</p>
+      <label class="field"><span>Ou escolha um treino para ${DIAS[i].toLowerCase()}</span><select class="txt" id="dia-sel-hoje" data-diasel="${i}">
+        <option value="" selected>Folga</option>${state.ficha.treinos.map((x) => `<option value="${x.n}">Treino ${x.n}${x.nome ? " · " + esc(x.nome) : ""}</option>`).join("")}</select></label>` : ""}
+      <button class="btn ghost add-ex" data-criartreino="${i}">+ Criar um treino novo para ${DIAS[i].toLowerCase()}</button>`;
+  }
   const nFeitos = t.exercicios.filter((_, j) => feitos.itens[`${state.ficha.carregadaEm}|${t.n}|${j}`]).length;
   if (renomear === t.n) {
     h += `<div class="dayhead"><div class="rename">
       <input class="txt" id="nome-treino" value="${esc(t.nome || "")}" placeholder="Ex.: Pernas e peito" autocomplete="off" aria-label="Nome do Treino ${t.n}">
       <button class="btn ghost" data-cancelarnome>Cancelar</button><button class="btn" data-salvarnome="${t.n}">Salvar</button></div></div>`;
   } else {
-    h += `<div class="dayhead"><div><div class="sub">${DIAS[i]} · Treino ${t.n}</div><h2>${esc(t.nome || "Treino " + t.n)}</h2></div>
+    const outros = diasDoTreino(t.n).filter((d) => d !== DIAS[i]);
+    h += `<div class="dayhead"><div><div class="sub">${DIAS[i]} · Treino ${t.n}${outros.length ? " · também " + listaDias(outros) : ""}</div><h2>${esc(t.nome || "Treino " + t.n)}</h2></div>
       <div class="row" style="align-items:center"><span class="progress"><b>${nFeitos}</b> de ${t.exercicios.length} feitos</span>
       <button class="mini" data-renomear="${t.n}">Renomear</button></div></div>`;
   }
@@ -1330,7 +1380,7 @@ function renderAnalises() {
         ${fichas.map((o) => `<option value="${esc(o.id)}"${f.ficha === o.id ? " selected" : ""}>${esc(o.t)}</option>`).join("")}</select></label>
       <label class="field"><span>Treino</span><select class="txt" id="f-treino">
         <option value="todos"${f.treino === "todos" ? " selected" : ""}>Todos os treinos</option>
-        ${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${String(f.treino) === String(n) ? " selected" : ""}>Treino ${n} · ${DIAS[n - 1]}</option>`).join("")}</select></label>
+        ${[1, 2, 3, 4, 5, 6].map((n) => `<option value="${n}"${String(f.treino) === String(n) ? " selected" : ""}>Treino ${n}</option>`).join("")}</select></label>
     </div></div>`;
 
   if (!state.log.length) {
@@ -1459,6 +1509,7 @@ function renderNovaFicha() {
       <label class="opt"><input type="radio" name="nf-base" id="nf-base-vazia" value="vazia"${nf.base === "vazia" ? " checked" : ""}><span>Em branco<small>Os treinos começam sem exercícios.</small></span></label>
       ${f ? `<label class="opt"><input type="radio" name="nf-base" id="nf-base-atual" value="atual"${nf.base === "atual" ? " checked" : ""}><span>Copiando a ficha atual<small>Traz exercícios, séries e cargas de “${esc(f.titulo)}” para você alterar.</small></span></label>` : ""}
     </div>
+    ${nf.dias < 6 ? `<label class="opt"><input type="checkbox" id="nf-repetir"${nf.repetir !== false ? " checked" : ""}><span>Repetir os treinos nos dias que sobrarem<small>Com ${nf.dias} ${nf.dias === 1 ? "treino" : "treinos"}, ${listaDias(DIAS.slice(nf.dias))} ${6 - nf.dias === 1 ? "repete" : "repetem"} os treinos em sequência, recomeçando no Treino 1.</small></span></label>` : ""}
     ${f ? `<p>A ficha atual (${esc(f.titulo)}) vai para Treinos anteriores. Os check-ins já feitos continuam no log.</p>` : ""}
     <div class="row"><button class="btn ghost" data-nfcancelar>Cancelar</button><button class="btn" data-nfcriar>Criar ficha</button></div></div>`;
 }
@@ -1468,6 +1519,7 @@ function lerNovaFicha() {
   const t = $("nf-titulo"); if (t) novaFicha.titulo = t.value;
   document.querySelectorAll("[data-nfnome]").forEach((i) => (novaFicha.nomes[+i.dataset.nfnome] = i.value));
   const b = document.querySelector('input[name="nf-base"]:checked'); if (b) novaFicha.base = b.value;
+  const r = $("nf-repetir"); if (r) novaFicha.repetir = r.checked;
 }
 function abrirNovaFicha() {
   const f = state.ficha;
@@ -1500,6 +1552,13 @@ function renderAjustes() {
     </div>
     <p>No app Notas, abra a ficha, toque em Compartilhar › Imprimir › Salvar PDF (ou Exportar como PDF) e envie aqui.</p>
     </div>`;
+  if (f && f.treinos.length) {
+    const dias = mapaDias(f), livres = dias.filter((n) => !n).length;
+    h += `<div class="card"><h2>Dias da semana<small>Qual treino você faz em cada dia. Um treino pode se repetir em mais de um dia.</small></h2>
+      <div class="dias-grade">${DIAS.map((d, i) => `<label class="field"><span>${d}</span><select class="txt" id="dia-sel-${i}" data-diasel="${i}">
+        <option value=""${dias[i] ? "" : " selected"}>Folga</option>${f.treinos.map((x) => `<option value="${x.n}"${dias[i] === x.n ? " selected" : ""}>Treino ${x.n}${x.nome ? " · " + esc(x.nome) : ""}</option>`).join("")}</select></label>`).join("")}</div>
+      ${livres ? `<button class="btn ghost" data-repetir>Repetir os treinos nos ${livres} dia(s) livre(s)</button>` : ""}</div>`;
+  }
   if (!db) h += renderBackup();
   {
     const d = f ? f.treinos.reduce((a, t) => a + t.exercicios.reduce((b, e) => b + duvidas(e), 0), 0) : 0;
@@ -1564,10 +1623,10 @@ window.addEventListener("hashchange", () => irPara(location.hash.slice(1)));
 function abrirEdicao(id) {
   const e = exAt(id);
   const ls = copiaLinhas(e.series);
-  edicao = { id, nome: e.nome, obs: e.obs || "", series: ls.length ? ls : [{ reps: "10", cargas: [] }], grupos: [...gruposExercicio(e)], manual: !!(e.grupos && e.grupos.length), escolhas: {} };
+  edicao = { id, nome: e.nome, nomes: e.partes ? e.partes.map(nomeParte) : partes(e.nome), obs: e.obs || "", series: ls.length ? ls : [{ reps: "10", cg: "" }], grupos: [...gruposExercicio(e)], manual: !!(e.grupos && e.grupos.length), escolhas: {} };
   novo = null;
   render();
-  const inp = $("ed-nome");
+  const inp = $("ed-nome-0");
   if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
 }
 const exAt = (id) => { const [n, j] = id.split("|").map(Number); return state.ficha.treinos.find((t) => t.n === n).exercicios[j]; };
@@ -1581,43 +1640,50 @@ document.addEventListener("click", async (ev) => {
 
   // Sugestões do catálogo
   if ((b = el("[data-sug]"))) {
-    const c = CAT_BY[b.dataset.id], alvo = b.dataset.sug;
-    const inp = alvo === "ed" ? $("ed-nome") : $("novo-nome");
-    const ps = inp.value.split(/\s+\+\s+/); ps[ps.length - 1] = c.n;
-    inp.value = ps.join(" + ");
-    const obj = alvo === "ed" ? edicao : novo;
-    obj.nome = inp.value; obj.escolhas[c.n] = c.id;
-    $(alvo === "ed" ? "sugs-ed" : "sugs-novo").hidden = true;
-    inp.focus(); return;
+    const c = CAT_BY[b.dataset.id], [pref, k] = b.dataset.sug.split("|"), o = pref === "ed" ? edicao : novo;
+    o.nomes[+k] = c.n; o.escolhas[+k] = c.id;
+    const inp = $(pref + "-nome-" + k); if (inp) inp.value = c.n;
+    $("sugs-" + pref + "-" + k).hidden = true;
+    return;
+  }
+  if ((b = el("[data-lnadd]"))) {
+    const o = b.dataset.lnadd === "ed" ? edicao : novo;
+    o.nomes.push(""); render(); $(b.dataset.lnadd + "-nome-" + (o.nomes.length - 1))?.focus(); return;
+  }
+  if ((b = el("[data-lnrm]"))) {
+    const [pref, k] = b.dataset.lnrm.split("|"), o = pref === "ed" ? edicao : novo;
+    o.nomes.splice(+k, 1);
+    const esc2 = {}; Object.entries(o.escolhas).forEach(([i, id]) => { if (+i < +k) esc2[i] = id; else if (+i > +k) esc2[+i - 1] = id; }); o.escolhas = esc2;
+    render(); return;
   }
 
   // Adicionar exercício
   if ((b = el("[data-novo]"))) {
-    novo = { n: +b.dataset.novo, nome: "", obs: "", series: [0, 1, 2].map(() => ({ reps: "10", cargas: [] })), escolhas: {} };
-    edicao = null; render(); $("novo-nome")?.focus(); return;
+    novo = { n: +b.dataset.novo, nomes: [""], obs: "", series: [0, 1, 2].map(() => ({ reps: "10", cg: "" })), escolhas: {} };
+    edicao = null; render(); $("novo-nome-0")?.focus(); return;
   }
   // Editor de séries (vale para edição e exercício novo)
   if ((b = el("[data-laddserie]"))) {
     const o = b.dataset.laddserie === "ed" ? edicao : novo;
-    const ult = o.series[o.series.length - 1] || { reps: "10", cargas: [] };
-    o.series.push({ reps: ult.reps, cargas: ult.cargas.slice() }); render();
+    const ult = o.series[o.series.length - 1] || { reps: "10", cg: "" };
+    o.series.push({ reps: ult.reps, cg: ult.cg }); render();
     $(b.dataset.laddserie + "-rp-" + (o.series.length - 1))?.focus(); return;
   }
-  if ((b = el("[data-lmais]"))) {
-    const [pref, i] = b.dataset.lmais.split("|"), o = pref === "ed" ? edicao : novo;
-    if (!o.series[+i].cargas.length) o.series[+i].cargas.push("");
-    o.series[+i].cargas.push(""); render();
-    $(pref + "-cg-" + i + "-" + (o.series[+i].cargas.length - 1))?.focus(); return;
+  if ((b = el("[data-lplus]"))) {
+    // O teclado numérico do iPhone não tem "+": este botão insere o sinal e devolve o cursor ao campo.
+    const [pref, i] = b.dataset.lplus.split("|"), o = pref === "ed" ? edicao : novo, inp = $(pref + "-cg-" + i);
+    if (inp && o) { inp.value = inp.value.replace(/\s*\+?\s*$/, "") + "+"; o.series[+i].cg = inp.value; inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+    return;
   }
   if ((b = el("[data-lrm]"))) { const [pref, i] = b.dataset.lrm.split("|"); (pref === "ed" ? edicao : novo).series.splice(+i, 1); render(); return; }
   if (novo) {
     if (el("[data-ncancelar]")) { novo = null; render(); return; }
     if (el("[data-nsalvar]")) {
-      const nome = novo.nome.replace(/\s+/g, " ").trim();
-      if (!nome) { toast("Escreva o nome do exercício."); $("novo-nome")?.focus(); return; }
+      const nomes = limparNomes(novo.nomes), nome = nomes.join(" + ");
+      if (!nome) { toast("Escreva o nome do exercício."); $("novo-nome-0")?.focus(); return; }
       const e = { nome, series: lerLinhas(novo.series), editadoEm: new Date().toISOString() };
       const obs = novo.obs.replace(/\s+/g, " ").trim(); if (obs) e.obs = obs;
-      if (CAT) { e.partes = partesDigitadas(nome, novo.escolhas); e.nomeOrig = nome; e.nome = nomeDasPartes(e.partes); }
+      if (CAT) { e.partes = partesDeNomes(novo.nomes.filter((x) => x.trim()), novo.escolhas); e.nomeOrig = nome; e.nome = nomeDasPartes(e.partes); }
       const t = state.ficha.treinos.find((x) => x.n === novo.n);
       t.exercicios.push(e);
       try { await salvarFichaAtual(); novo = null; render(); toast(duvidas(e) ? "Exercício adicionado. Confira o nome em vermelho." : "Exercício adicionado."); }
@@ -1655,8 +1721,12 @@ document.addEventListener("click", async (ev) => {
     if (el("[data-salvar]")) {
       const e = exAt(edicao.id);
       const antes = { ...e };
-      const novoNome = edicao.nome.replace(/\s+/g, " ").trim() || e.nome;
-      if (CAT && novoNome !== e.nome) { e.partes = partesDigitadas(novoNome, edicao.escolhas); e.nome = nomeDasPartes(e.partes); }
+      const novoNome = limparNomes(edicao.nomes).join(" + ") || e.nome;
+      if (CAT && (novoNome !== e.nome || Object.keys(edicao.escolhas).length)) {
+        const idx = edicao.nomes.map((x, k) => [x, k]).filter(([x]) => x.trim());
+        const esc2 = {}; idx.forEach(([, k], i) => { if (edicao.escolhas[k]) esc2[i] = edicao.escolhas[k]; });
+        e.partes = partesDeNomes(idx.map(([x]) => x), esc2); e.nome = nomeDasPartes(e.partes);
+      }
       else e.nome = novoNome;
       e.series = lerLinhas(edicao.series);
       const obs = edicao.obs.replace(/\s+/g, " ").trim(); if (obs) e.obs = obs; else delete e.obs;
@@ -1764,6 +1834,7 @@ document.addEventListener("click", async (ev) => {
       return t;
     });
     const f = { titulo, treinos, origem: "criada no app" };
+    if (novaFicha.dias < 6 && novaFicha.repetir !== false) repetirTreinos(f);
     if (state.ficha && state.ficha.fonteCat) f.fonteCat = state.ficha.fonteCat;
     b.disabled = true;
     try {
@@ -1775,11 +1846,17 @@ document.addEventListener("click", async (ev) => {
     return;
   }
   if ((b = el("[data-criartreino]"))) {
-    const n = +b.dataset.criartreino;
-    state.ficha.treinos.push({ n, exercicios: [] });
-    state.ficha.treinos.sort((a, c) => a.n - c.n);
-    try { await salvarFichaAtual(); render(); toast("Treino " + n + " criado."); }
-    catch (err) { state.ficha.treinos = state.ficha.treinos.filter((x) => x.n !== n || x.exercicios.length); toast("Não consegui salvar (" + (err.code || err.message) + ")."); }
+    const i = +b.dataset.criartreino, f = state.ficha, antes = JSON.stringify({ t: f.treinos, d: f.dias });
+    const n = Math.max(0, ...f.treinos.map((x) => x.n)) + 1;
+    f.dias = mapaDias(f); f.treinos.push({ n, exercicios: [] }); f.dias[i] = n;
+    try { await salvarFichaAtual(); render(); toast("Treino " + n + " criado para " + DIAS[i].toLowerCase() + "."); }
+    catch (err) { const a = JSON.parse(antes); f.treinos = a.t; f.dias = a.d; toast("Não consegui salvar (" + (err.code || err.message) + ")."); }
+    return;
+  }
+  if (el("[data-repetir]")) {
+    const f = state.ficha, antes = f.dias, n = repetirTreinos(f);
+    try { await salvarFichaAtual(); render(); toast(n ? n + " dia(s) preenchido(s) repetindo os treinos." : "Todos os dias já têm treino."); }
+    catch (err) { f.dias = antes; toast("Não consegui salvar (" + (err.code || err.message) + ")."); }
     return;
   }
   if (ev.target.id === "cancelar") { state.pendente = null; render(); return; }
@@ -1799,17 +1876,20 @@ document.addEventListener("click", async (ev) => {
 document.addEventListener("input", (ev) => {
   const d = ev.target.dataset || {};
   if (d.lrp) { const [pref, i] = d.lrp.split("|"), o = pref === "ed" ? edicao : novo; if (o) o.series[+i].reps = ev.target.value; }
-  if (d.lcg) { const [pref, i, k] = d.lcg.split("|"), o = pref === "ed" ? edicao : novo; if (o) { const c = o.series[+i].cargas; while (c.length <= +k) c.push(""); c[+k] = ev.target.value; } }
+  if (d.lcg) { const [pref, i] = d.lcg.split("|"), o = pref === "ed" ? edicao : novo; if (o) o.series[+i].cg = ev.target.value; }
   if (d.lobs) { const o = d.lobs === "ed" ? edicao : novo; if (o) o.obs = ev.target.value; }
-  if (edicao && d.ednome != null) { edicao.nome = ev.target.value; mostrarSugestoes("sugs-ed", ev.target.value, "ed"); }
-  if (novo && d.novonome != null) { novo.nome = ev.target.value; mostrarSugestoes("sugs-novo", ev.target.value, "novo"); }
+  if (d.lnome) {
+    const [pref, k] = d.lnome.split("|"), o = pref === "ed" ? edicao : novo;
+    if (o) { o.nomes[+k] = ev.target.value; delete o.escolhas[+k]; mostrarSugestoes("sugs-" + pref + "-" + k, ev.target.value, pref + "|" + k); }
+  }
 });
 document.addEventListener("keydown", (ev) => {
   if (ev.key !== "Enter") return;
   const d = ev.target.dataset || {};
   if (ev.target.tagName === "TEXTAREA") return;
-  if (edicao && (d.ednome != null || (d.lrp || d.lcg || "").startsWith("ed|"))) { ev.preventDefault(); document.querySelector("[data-salvar]")?.click(); }
-  if (novo && (d.novonome != null || (d.lrp || d.lcg || "").startsWith("novo|"))) { ev.preventDefault(); document.querySelector("[data-nsalvar]")?.click(); }
+  const campo = d.lnome || d.lrp || d.lcg || "";
+  if (edicao && campo.startsWith("ed|")) { ev.preventDefault(); document.querySelector("[data-salvar]")?.click(); }
+  if (novo && campo.startsWith("novo|")) { ev.preventDefault(); document.querySelector("[data-nsalvar]")?.click(); }
   if (d.cg) { ev.preventDefault(); ev.target.blur(); }
   if (ev.target.id === "nome-treino") { ev.preventDefault(); document.querySelector("[data-salvarnome]")?.click(); }
   if (ev.target.id === "titulo-ficha") { ev.preventDefault(); document.querySelector("[data-salvartitulo]")?.click(); }
@@ -1855,6 +1935,13 @@ document.addEventListener("change", async (ev) => {
       render(); $("card-backup")?.scrollIntoView({ block: "start" });
     } catch (err) { toast(err instanceof SyntaxError ? "Este arquivo não é um backup válido." : err.message); }
     return;
+  }
+  if (t.dataset && t.dataset.diasel != null) {
+    const f = state.ficha, antes = f.dias, i = +t.dataset.diasel;
+    f.dias = mapaDias(f); f.dias[i] = t.value ? +t.value : null;
+    try { await salvarFichaAtual(); toast(DIAS[i] + ": " + (t.value ? "Treino " + t.value : "folga") + "."); }
+    catch (err) { f.dias = antes; toast("Não consegui salvar (" + (err.code || err.message) + ")."); }
+    render(); return;
   }
   if (t.id === "nf-dias" && novaFicha) { lerNovaFicha(); novaFicha.dias = +t.value; render(); return; }
   if (t.name === "nf-base" && novaFicha) { novaFicha.base = t.value; return; }
